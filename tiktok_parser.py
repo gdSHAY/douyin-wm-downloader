@@ -858,9 +858,11 @@ def _dedupe(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 def _author_of(item: Dict[str, Any], api_item: Dict[str, Any]) -> Dict[str, str]:
     author = item.get("author") or (api_item.get("author_info") or {})
+    unique_id = str(author.get("uniqueId") or author.get("unique_id") or "").strip().lstrip("@")
     return {
         "name": str(author.get("nickname") or ""),
-        "unique_id": str(author.get("uniqueId") or author.get("unique_id") or ""),
+        "unique_id": unique_id,
+        "url": f"https://www.tiktok.com/@{unique_id}" if unique_id else "",
     }
 
 
@@ -1029,11 +1031,13 @@ def _ytdlp_formats(url: str, proxy: str) -> Tuple[List[Dict[str, Any]], Dict[str
             }
         )
 
+    uid = str(info.get("uploader_id") or "").strip().lstrip("@")
     meta = {
         "title": info.get("title") or "",
         "author": {
             "name": info.get("uploader") or "",
-            "unique_id": info.get("uploader_id") or "",
+            "unique_id": uid,
+            "url": f"https://www.tiktok.com/@{uid}" if uid else "",
         },
         "cover": info.get("thumbnail") or "",
         "duration": int(info.get("duration") or 0),
@@ -1116,6 +1120,7 @@ def _image_result(
         "title": description or f"TikTok {video_id}",
         "desc": description,
         "author": author,
+        "author_url": author.get("url") or "",
         "duration": 0,
         "create_time": item.get("createTime") or 0,
         "region": item.get("region") or api_item.get("region") or "",
@@ -1263,6 +1268,7 @@ def parse(text: str) -> Dict[str, Any]:
         "title": description or f"TikTok {video_id}",
         "desc": description,
         "author": author,
+        "author_url": author.get("url") or "",
         "duration": duration,
         "create_time": item.get("createTime") or 0,
         "region": item.get("region") or api_item.get("region") or "",

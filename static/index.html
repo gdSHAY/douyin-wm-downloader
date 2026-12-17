@@ -108,7 +108,7 @@
   }
   .info{flex:1;min-width:260px}
   .title{font-size:17px;font-weight:700;line-height:1.5;margin:0 0 10px;word-break:break-word}
-  .author{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .author{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
   .author img{width:32px;height:32px;border-radius:50%;object-fit:cover;background:#eee}
   .author span{font-size:14px;color:var(--text-2);font-weight:500}
   /* 作者名做成入口：hover 出一层浅底、右侧露出「全部作品 ›」，
@@ -123,6 +123,37 @@
     font-size:11.5px;font-weight:600;color:var(--brand);opacity:.72;white-space:nowrap;
   }
   .author-link:hover .author-go{opacity:1}
+  .author-home{
+    display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;
+    color:var(--text-2);background:#f1f2f4;padding:4px 9px;border-radius:7px;
+    text-decoration:none;transition:background .15s,color .15s;white-space:nowrap;
+  }
+  .author-home:hover{background:#e8eaed;color:var(--text)}
+  .user-home{margin-top:7px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .user-home .uh-link{
+    font-size:12px;color:var(--text-2);text-decoration:none;word-break:break-all;
+    background:#f7f8fa;border:1px solid var(--line);border-radius:7px;padding:3px 9px;
+  }
+  .user-home .uh-link:hover{color:var(--brand);border-color:var(--brand)}
+  .fl-home{text-decoration:none;display:inline-flex;align-items:center}
+  .dl-bar{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);
+    font-size:12.5px;color:var(--text-2);
+  }
+  .dl-bar-path{
+    flex:1;min-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    color:var(--text);font-weight:600;
+  }
+  .dl-bar-path.is-default{color:var(--text-2);font-weight:500}
+  .dl-bar-ops{display:flex;gap:6px;flex-wrap:wrap}
+  .dl-input-row{display:flex;gap:8px;align-items:center}
+  #dlDirInput{
+    flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+    font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+    color:var(--text);background:#fbfbfc;outline:none;
+  }
+  #dlDirInput:focus{border-color:var(--brand);background:#fff}
   .meta{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text-2);margin-bottom:14px}
   .meta b{color:var(--text);font-weight:600}
 
@@ -460,7 +491,7 @@
 <body>
 <div class="wrap">
 
-  <button class="btn-settings" id="btnSettings" title="B站 登录 Cookie / TikTok 代理">
+  <button class="btn-settings" id="btnSettings" title="B站 登录 Cookie / TikTok 代理 / 自定义下载目录">
     <span class="st"></span>设置
   </button>
 
@@ -485,6 +516,15 @@
     </div>
     <div class="loading" id="loading"><div class="spinner"></div>正在解析，请稍候…</div>
     <div class="hint" id="hint"></div>
+    <div class="dl-bar" id="dlBar" style="display:none">
+      <span>保存位置：</span>
+      <span class="dl-bar-path is-default" id="dlBarPath">默认（浏览器下载）</span>
+      <div class="dl-bar-ops">
+        <button type="button" class="btn-mini" id="btnPickDir">选择目录</button>
+        <button type="button" class="btn-mini" id="btnOpenDir" style="display:none">打开目录</button>
+        <button type="button" class="btn-mini" id="btnResetDir" style="display:none">恢复默认</button>
+      </div>
+    </div>
   </div>
 
   <div class="error" id="error"></div>
@@ -518,6 +558,7 @@
       <div class="user-main">
         <div class="user-name" id="uName"></div>
         <div class="user-id" id="uId"></div>
+        <div class="user-home" id="uHome" style="display:none"></div>
         <div class="user-sign" id="uSign"></div>
         <div class="user-stats" id="uStats"></div>
       </div>
@@ -563,6 +604,7 @@
     <div class="cfg-seg" id="cfgSeg">
       <button class="seg active" data-seg="bili"><span class="st" id="segDotBili"></span>B站 账号</button>
       <button class="seg" data-seg="tiktok"><span class="st" id="segDotTt"></span>TikTok 代理</button>
+      <button class="seg" data-seg="download"><span class="st" id="segDotDl"></span>下载目录</button>
     </div>
 
     <div class="modal-body">
@@ -642,6 +684,33 @@
           </p>
         </details>
       </div><!-- /paneTiktok -->
+
+      <div class="cfg-pane" id="paneDownload" style="display:none">
+        <div class="cfg-status" id="dlStatus">正在读取下载目录配置…</div>
+
+        <label class="cfg-label" for="dlDirInput">自定义保存文件夹</label>
+        <div class="dl-input-row">
+          <input id="dlDirInput" type="text" spellcheck="false" autocomplete="off"
+            placeholder="留空 = 使用浏览器默认下载；或点右侧浏览选择文件夹">
+          <button type="button" class="btn-ghost" id="btnCfgPickDir" style="padding:10px 14px;font-size:13px">浏览…</button>
+        </div>
+
+        <div class="cfg-msg" id="dlMsg"></div>
+
+        <details class="cfg-help">
+          <summary>自定义目录与默认下载有什么区别？（点开看）</summary>
+          <p style="margin:9px 0 0">
+            <b>默认（留空）</b>：点下载按钮直接走浏览器下载，文件落在浏览器的默认「下载」目录里。
+          </p>
+          <p style="margin:9px 0 0">
+            <b>指定目录</b>：所有视频、图片、封面、原声、图集 ZIP 都会由本机服务直接写进你选定的文件夹，
+            并在右下角进度面板显示进度与最终保存路径；勾选批量下载时，即使关掉页面也会继续保存。
+          </p>
+          <p style="margin:9px 0 0">
+            🔒 路径仅保存在本机 <code>download_config.json</code>（已加入 <code>.gitignore</code>），不会上传。
+          </p>
+        </details>
+      </div><!-- /paneDownload -->
     </div>
 
     <div class="modal-foot">
@@ -653,6 +722,11 @@
       <div class="foot-group" id="footTt" style="display:none">
         <button class="btn-primary" id="btnTtSave">保存并检测</button>
         <button class="btn-ghost" id="btnTtClear">清除代理</button>
+      </div>
+      <div class="foot-group" id="footDl" style="display:none">
+        <button class="btn-primary" id="btnDlSave">保存目录</button>
+        <button class="btn-ghost" id="btnDlOpen">打开目录</button>
+        <button class="btn-ghost" id="btnDlClear">恢复默认</button>
       </div>
       <div class="spacer"></div>
       <button class="btn-ghost" id="btnCfgClose">关闭</button>
@@ -858,13 +932,28 @@ function saveRelative(href){
   return href || '';
 }
 
+/* 桌面自定义下载目录状态：仅在非安卓且配置了有效自定义目录时，由本机服务直接落盘。 */
+let downloadDirState = {
+  custom: '',
+  custom_valid: false,
+  effective: '',
+  default: '',
+  can_pick: false,
+  is_android: IS_ANDROID
+};
+
+function useServerSave(){
+  return IS_ANDROID || !!(downloadDirState && downloadDirState.custom && downloadDirState.custom_valid);
+}
+
 /* 判据只有一条：本机 /api/ 下的链接 = 打算下载的东西。
    刻意不维护「哪些 /api/ 端点会吐字节」的白名单 —— 那种清单一定会漏
    （第一版就漏了 /api/bili/danmaku，用户点下载弹幕照样没反应），而且每加一个
-   端点都要回来改。唯一必须排除的是 /api/save 自己：否则会自我递归。 */
+   端点都要回来改。唯一必须排除的是 /api/save 与 /api/download/dir 配置接口。 */
 function isSaveLink(href){
   const path = saveRelative(href);
   if(path.indexOf('/api/') !== 0) return false;
+  if(path === '/api/download/dir' || path.indexOf('/api/download/dir/') === 0) return false;
   return path !== '/api/save' && path.indexOf('/api/save?') !== 0 && path.indexOf('/api/save/') !== 0;
 }
 
@@ -1059,21 +1148,20 @@ async function androidSaveLink(href, downloadAttr){
   });
 }
 
-if(IS_ANDROID){
-  /* 捕获阶段拦下所有本机下载链接。
-     用捕获 + 事件委托，是为了**一并接住程序化点击**（「逐张下载」「合流」
-     都是自己造一个 <a> 再 a.click()）—— 那些点击同样会冒泡到 document。 */
-  document.addEventListener('click', function(ev){
-    const node = ev.target;
-    const a = (node && node.closest) ? node.closest('a[href]') : null;
-    if(!a) return;
-    const raw = a.getAttribute('href') || '';
-    if(!isSaveLink(raw)) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    androidSaveLink(raw, a.getAttribute('download') || '');
-  }, true);
-}
+/* 捕获阶段拦下所有本机下载链接（仅安卓端或桌面已设置自定义目录时启用）：
+   用捕获 + 事件委托，是为了**一并接住程序化点击**（「逐张下载」「合流」
+   都是自己造一个 <a> 再 a.click()）—— 那些点击同样会冒泡到 document。 */
+document.addEventListener('click', function(ev){
+  if(!useServerSave()) return;
+  const node = ev.target;
+  const a = (node && node.closest) ? node.closest('a[href]') : null;
+  if(!a) return;
+  const raw = a.getAttribute('href') || '';
+  if(!isSaveLink(raw)) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  androidSaveLink(raw, a.getAttribute('download') || '');
+}, true);
 
 
 /* 图集打包下载：整包为 ZIP，规避浏览器对多文件连续下载的拦截 */
@@ -1083,10 +1171,8 @@ async function zipAll(d, btn, entries, label){
   btn.textContent = '打包中…（'+label+'，请稍候）';
   hideError();
   try{
-    if(IS_ANDROID){
-      // 安卓：整包交给 App 内的下载器（服务端边抓边打，能报「已打包 12/30」）。
-      // 不再需要 prepare/get 两段式 —— 那是为了迁就「系统下载器只认直链」而设的，
-      // 现在下载在 App 进程里，直接 POST 条目列表更短、进度也更准。
+    if(useServerSave()){
+      // 安卓或桌面自定义目录：整包交给本机下载器（服务端边抓边打，能报「已打包 12/30」）。
       const info = await androidSave({kind:'zip', items: entries, name: d.filename});
       if(!info){ btn.textContent = old; return; }
       btn.textContent = '已加入下载队列 ✓';
@@ -1210,17 +1296,42 @@ const MEDIA_DEFAULTS = {
   authorFallback: '抖音用户'
 };
 
-/* 作者名 → 可点入口：解析完一条作品后，顺手就能看这个人的全部作品。
-   没有 uid 的平台（小红书 / TikTok）保持纯文本 —— 不做点了没反应的假链接。 */
-function authorHtml(avatar, name, platformName, uid){
+/* 按平台与 uid/显式地址归一化作者主页 URL（支持抖音 / B站 / TikTok / 小红书）。 */
+function authorHomepageUrl(platformName, uid, explicitUrl){
+  const raw = String(explicitUrl || '').trim();
+  if(/^https?:\/\//i.test(raw)) return raw;
+  const id = String(uid || '').trim().replace(/^@+/, '');
+  if(!id) return '';
+  const plat = String(platformName || '').toLowerCase();
+  if(plat === 'douyin') return 'https://www.douyin.com/user/' + id;
+  if(plat === 'bilibili') return 'https://space.bilibili.com/' + id;
+  if(plat === 'tiktok') return 'https://www.tiktok.com/@' + id;
+  if(plat === 'xiaohongshu') return 'https://www.xiaohongshu.com/user/profile/' + id;
+  return '';
+}
+
+function authorHomeControls(homeUrl){
+  if(!homeUrl) return '';
+  const safe = escapeHtml(homeUrl);
+  return '<a class="author-home" href="' + safe + '" target="_blank" rel="noopener noreferrer" title="' + safe + '">作者主页 ↗</a>' +
+    '<button type="button" class="btn-mini author-copy" data-copy-url="' + safe + '">复制主页链接</button>';
+}
+
+/* 作者名 → 可点入口：支持站内看全部作品（抖音/B站）+ 打开/复制原平台作者主页（四平台）。
+   没有 uid 且没有 homepageUrl 的情况保持纯文本 —— 不做点了没反应的假链接。 */
+function authorHtml(avatar, name, platformName, uid, homepageUrl){
   const inner = (avatar ? '<img src="'+proxy(avatar)+'" alt="">' : '') +
     '<span>@'+escapeHtml(name)+'</span>';
-  if(!uid) return inner;
-  return '<a class="author-link" href="javascript:void(0)" role="button"' +
-    ' data-author="'+escapeHtml(uid)+'"' +
-    ' data-platform="'+escapeHtml(platformName || 'douyin')+'"' +
-    ' title="查看 TA 的全部作品">' + inner +
-    '<span class="author-go">全部作品 ›</span></a>';
+  const homeUrl = authorHomepageUrl(platformName, uid, homepageUrl);
+  const canOpenInApp = !!uid && (platformName === 'douyin' || platformName === 'bilibili');
+  const head = canOpenInApp
+    ? '<a class="author-link" href="javascript:void(0)" role="button"' +
+      ' data-author="'+escapeHtml(uid)+'"' +
+      ' data-platform="'+escapeHtml(platformName || 'douyin')+'"' +
+      ' title="查看 TA 的全部作品">' + inner +
+      '<span class="author-go">全部作品 ›</span></a>'
+    : inner;
+  return head + authorHomeControls(homeUrl);
 }
 
 /* 打开某个作者的主页作品列表。抖音用 sec_uid、B站 用 mid，
@@ -1329,10 +1440,10 @@ function renderMedia(d, opt){
 
   const av = d.author_avatar || '';
   const authorName = (d.author && d.author.nickname) || opt.authorFallback;
-  // 抖音的作品数据里带 sec_uid，据此把作者名做成「看 TA 的全部作品」入口；
-  // 小红书没有这个字段，authorHtml 会自动退化成纯文本。
-  const authorUid = (dlPlatform === 'douyin' && d.author && d.author.sec_uid) || '';
-  $('author').innerHTML = authorHtml(av, authorName, dlPlatform, authorUid);
+  // 抖音的 sec_uid 可在站内展开全部作品；小红书取 userId 供拼接主页链接。
+  const authorUid = (d.author && ((dlPlatform === 'douyin' && d.author.sec_uid) || (dlPlatform === 'xiaohongshu' && d.author.uid))) || '';
+  const authorHome = d.author_url || (d.author && (d.author.homepage || d.author.url)) || authorHomepageUrl(dlPlatform, authorUid, '');
+  $('author').innerHTML = authorHtml(av, authorName, dlPlatform, authorUid, authorHome);
 
   const meta = [];
   if(d.duration) meta.push('时长 <b>'+fmtDuration(d.duration)+'</b>');
@@ -1566,8 +1677,8 @@ async function biliMuxStart(btn){
     document.body.appendChild(a); a.click(); a.remove();
 
     muxRender(100, '合流完成（' + fmtSize(st.size || 0) + '），' +
-      (IS_ANDROID ? '正在保存到手机…' : '正在保存到系统「下载」目录'));
-    btn.textContent = IS_ANDROID ? '保存中，见下方进度' : '已交给系统下载 ✓';
+      (useServerSave() ? (IS_ANDROID ? '正在保存到手机…' : '正在保存到指定目录…') : '正在保存到系统「下载」目录'));
+    btn.textContent = useServerSave() ? '保存中，见下方进度' : '已交给系统下载 ✓';
     setTimeout(()=>{ btn.textContent = old; btn.disabled = false; }, 3000);
   }catch(err){
     muxStopTimer();
@@ -1758,8 +1869,9 @@ function renderBilibili(d){
   $('title').innerHTML = escapeHtml(d.title) + '<span class="badge plat">B站</span>';
   $('title').title = d.title;
 
+  const biliHome = d.author_url || authorHomepageUrl('bilibili', d.author_mid || '', '');
   $('author').innerHTML = authorHtml(
-    d.author_avatar, d.author || 'UP主', 'bilibili', d.author_mid || '');
+    d.author_avatar, d.author || 'UP主', 'bilibili', d.author_mid || '', biliHome);
 
   const meta = [];
   if(d.duration) meta.push('时长 <b>'+fmtDuration(d.duration)+'</b>');
@@ -1902,8 +2014,10 @@ function renderTtImages(d){
 
   const handle = (d.author && (d.author.unique_id || d.author.name)) || 'TikTok';
   const nick = (d.author && d.author.name) || '';
+  const ttHome = d.author_url || (d.author && d.author.url) || authorHomepageUrl('tiktok', (d.author && d.author.unique_id) || '', '');
   $('author').innerHTML = '<span>@'+escapeHtml(handle)+'</span>' +
-    (nick && nick !== handle ? '<span class="sub-author">'+escapeHtml(nick)+'</span>' : '');
+    (nick && nick !== handle ? '<span class="sub-author">'+escapeHtml(nick)+'</span>' : '') +
+    authorHomeControls(ttHome);
 
   const meta = ['图片 <b>'+d.images.length+' 张</b>'];
   if(d.stats && d.stats.play) meta.push('播放 <b>'+fmt(d.stats.play)+'</b>');
@@ -1975,8 +2089,10 @@ function renderTiktok(d){
 
   const handle = (d.author && (d.author.unique_id || d.author.name)) || 'TikTok';
   const nick = (d.author && d.author.name) || '';
+  const ttHome = d.author_url || (d.author && d.author.url) || authorHomepageUrl('tiktok', (d.author && d.author.unique_id) || '', '');
   $('author').innerHTML = '<span>@'+escapeHtml(handle)+'</span>' +
-    (nick && nick !== handle ? '<span class="sub-author">'+escapeHtml(nick)+'</span>' : '');
+    (nick && nick !== handle ? '<span class="sub-author">'+escapeHtml(nick)+'</span>' : '') +
+    authorHomeControls(ttHome);
 
   const meta = [];
   if(d.duration) meta.push('时长 <b>'+fmtDuration(d.duration)+'</b>');
@@ -2197,6 +2313,20 @@ function renderUser(data){
   $('uId').textContent = isBili
     ? ('B站 UID ' + (u.uid || ''))
     : (u.unique_id ? ('抖音号 ' + u.unique_id) : ('UID ' + (u.uid || '')));
+  const homeUrl = authorHomepageUrl(platformName, u.sec_uid || u.uid, u.url || '');
+  const homeEl = $('uHome');
+  if(homeEl){
+    if(homeUrl){
+      const safe = escapeHtml(homeUrl);
+      homeEl.style.display = 'flex';
+      homeEl.innerHTML = '<a class="uh-link" href="' + safe + '" target="_blank" rel="noopener noreferrer" title="在新标签页打开作者主页">' +
+        safe + ' ↗</a>' +
+        '<button type="button" class="btn-mini" data-copy-url="' + safe + '">复制主页链接</button>';
+    }else{
+      homeEl.style.display = 'none';
+      homeEl.innerHTML = '';
+    }
+  }
   $('uSign').textContent = u.signature || '';
   $('uSign').style.display = u.signature ? 'block' : 'none';
   $('uStats').innerHTML =
@@ -2635,6 +2765,10 @@ function renderFollows(data){
     const sub = u.note
       ? '<span class="fl-note" title="' + escapeHtml(u.note) + '">' + escapeHtml(u.note) + '</span>'
       : escapeHtml(handle + ' · ' + fmt(u.follower_count) + ' 粉丝');
+    const homeUrl = authorHomepageUrl(plat, u.sec_uid || u.uid, u.url || '');
+    const homeOp = homeUrl
+      ? '<a class="btn-mini fl-home" href="' + escapeHtml(homeUrl) + '" target="_blank" rel="noopener noreferrer" title="打开作者主页">主页 ↗</a>'
+      : '';
     return '<div class="fl-item" data-sec="' + sec + '">' +
       '<span class="fl-avatar">' +
         (u.avatar ? '<img src="' + proxy(u.avatar) + '" loading="lazy" alt="">' : '<img alt="">') +
@@ -2645,6 +2779,7 @@ function renderFollows(data){
         '<div class="fl-sub">' + sub + '</div>' +
       '</div>' +
       '<div class="fl-ops">' +
+        homeOp +
         '<button class="btn-mini" data-note="' + sec + '">备注</button>' +
         '<button class="del" data-unfollow="' + sec + '" title="取消关注">×</button>' +
       '</div>' +
@@ -2802,6 +2937,12 @@ $('followList').addEventListener('click', ev => {
     ev.stopPropagation();
     const item = noteBtn.closest('.fl-item');
     if(item) editNote(item, noteBtn.dataset.note);
+    return;
+  }
+
+  const homeLink = ev.target.closest('.fl-home');
+  if(homeLink){
+    ev.stopPropagation();
     return;
   }
 
@@ -2981,27 +3122,210 @@ async function clearTtCfg(){
   }
 }
 
-/* ---------------- 设置弹窗：两个面板切换 ---------------- */
+/* ---------------- 下载目录设置 ---------------- */
+function dlMsg(kind, html){
+  const box = $('dlMsg');
+  if(!box) return;
+  box.className = 'cfg-msg show ' + kind;
+  box.innerHTML = html;
+}
+function dlMsgHide(){
+  const box = $('dlMsg');
+  if(box) box.className = 'cfg-msg';
+}
+
+function renderDownloadDir(data){
+  if(data && typeof data === 'object'){
+    downloadDirState = Object.assign({}, downloadDirState, data);
+  }
+  const st = downloadDirState;
+  const hasCustom = !!(st.custom && st.custom_valid);
+
+  const bar = $('dlBar');
+  if(bar && !IS_ANDROID){
+    bar.style.display = 'flex';
+    const pathEl = $('dlBarPath');
+    if(pathEl){
+      if(hasCustom){
+        pathEl.textContent = st.custom;
+        pathEl.title = st.custom;
+        pathEl.classList.remove('is-default');
+      }else if(st.custom && !st.custom_valid){
+        pathEl.textContent = '目录不可用（已回退默认）：' + st.custom;
+        pathEl.title = st.custom;
+        pathEl.classList.add('is-default');
+      }else{
+        pathEl.textContent = '默认（浏览器下载' + (st.default ? ' · ' + st.default : '') + '）';
+        pathEl.title = st.default || '';
+        pathEl.classList.add('is-default');
+      }
+    }
+    const pickBtn = $('btnPickDir');
+    if(pickBtn) pickBtn.textContent = hasCustom ? '更改目录' : '选择目录';
+    const openBtn = $('btnOpenDir');
+    if(openBtn) openBtn.style.display = (st.effective || hasCustom) ? '' : 'none';
+    const resetBtn = $('btnResetDir');
+    if(resetBtn) resetBtn.style.display = st.custom ? '' : 'none';
+  }
+
+  const dot = $('segDotDl');
+  if(dot) dot.classList.toggle('on', hasCustom);
+
+  const statusEl = $('dlStatus');
+  if(statusEl){
+    const lines = [];
+    if(IS_ANDROID){
+      lines.push('当前环境：<b>Android</b>，默认保存到公共「下载/multipldl」目录');
+    }else{
+      lines.push('当前模式：<b>' + (hasCustom ? '自定义目录（服务端直接落盘）' : '默认（浏览器下载）') + '</b>');
+      if(st.custom){
+        lines.push('已配置目录：<code>' + escapeHtml(st.custom) + '</code>' +
+          (st.custom_valid ? '' : ' <b>（当前不可写，已回退默认）</b>'));
+      }
+      if(st.default){
+        lines.push('系统默认目录：<code>' + escapeHtml(st.default) + '</code>');
+      }
+    }
+    statusEl.innerHTML = lines.join('<br>');
+  }
+
+  const inp = $('dlDirInput');
+  if(inp && document.activeElement !== inp) inp.value = st.custom || '';
+  const cfgPick = $('btnCfgPickDir');
+  if(cfgPick) cfgPick.style.display = st.can_pick ? '' : 'none';
+}
+
+async function loadDownloadDir(){
+  try{
+    const res = await fetch(API_BASE + '/api/download/dir');
+    const data = await res.json();
+    if(data && data.success) renderDownloadDir(data);
+  }catch(e){}
+}
+
+async function pickDownloadDir(fromSettings){
+  if(!downloadDirState.can_pick){
+    if(!fromSettings) openSettings('download');
+    else dlMsg('warn', '当前环境不支持系统弹窗，请在上方直接输入或粘贴目录路径');
+    return;
+  }
+  const btn = fromSettings ? $('btnCfgPickDir') : $('btnPickDir');
+  const old = btn ? btn.textContent : '';
+  if(btn){ btn.disabled = true; btn.textContent = '选择中…'; }
+  try{
+    const res = await fetch(API_BASE + '/api/download/dir/pick', {method:'POST'});
+    const d = await res.json();
+    renderDownloadDir(d);
+    if(d.success){
+      if(!d.canceled && fromSettings){
+        dlMsg('ok', '已保存下载目录：<code>' + escapeHtml(d.custom || '') + '</code>');
+      }
+    }else{
+      const msg = d.error || '选择目录失败';
+      if(fromSettings) dlMsg('err', escapeHtml(msg));
+      else showError(msg);
+    }
+  }catch(e){
+    const msg = '选择目录失败：' + (e.message || String(e));
+    if(fromSettings) dlMsg('err', escapeHtml(msg));
+    else showError(msg);
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = old; }
+  }
+}
+
+async function saveDownloadDirInput(){
+  const inp = $('dlDirInput');
+  const pathVal = inp ? inp.value.trim() : '';
+  const btn = $('btnDlSave');
+  if(btn) btn.disabled = true;
+  dlMsg('warn', pathVal ? '正在校验并保存目录…' : '正在恢复默认下载方式…');
+  try{
+    const res = await fetch(API_BASE + '/api/download/dir', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({path: pathVal})
+    });
+    const d = await res.json();
+    renderDownloadDir(d);
+    if(d.success){
+      dlMsg('ok', d.custom
+        ? ('已保存下载目录：<code>' + escapeHtml(d.custom) + '</code>')
+        : '已恢复为默认浏览器下载');
+    }else{
+      dlMsg('err', escapeHtml(d.error || '保存目录失败'));
+    }
+  }catch(e){
+    dlMsg('err', '请求失败：' + escapeHtml(e.message || String(e)));
+  }finally{
+    if(btn) btn.disabled = false;
+  }
+}
+
+async function clearDownloadDir(fromSettings){
+  const btn = fromSettings ? $('btnDlClear') : $('btnResetDir');
+  if(btn) btn.disabled = true;
+  try{
+    const res = await fetch(API_BASE + '/api/download/dir', {method:'DELETE'});
+    const d = await res.json();
+    renderDownloadDir(d);
+    if(d.success){
+      if(fromSettings) dlMsg('ok', '已恢复为默认浏览器下载');
+    }else{
+      const msg = d.error || '恢复默认失败';
+      if(fromSettings) dlMsg('err', escapeHtml(msg));
+      else showError(msg);
+    }
+  }catch(e){
+    const msg = '恢复默认失败：' + (e.message || String(e));
+    if(fromSettings) dlMsg('err', escapeHtml(msg));
+    else showError(msg);
+  }finally{
+    if(btn) btn.disabled = false;
+  }
+}
+
+async function openDownloadDir(fromSettings){
+  try{
+    const res = await fetch(API_BASE + '/api/download/dir/open', {method:'POST'});
+    const d = await res.json();
+    if(!d.success){
+      const msg = d.error || '打开目录失败';
+      if(fromSettings) dlMsg('err', escapeHtml(msg));
+      else showError(msg);
+    }
+  }catch(e){
+    const msg = '打开目录失败：' + (e.message || String(e));
+    if(fromSettings) dlMsg('err', escapeHtml(msg));
+    else showError(msg);
+  }
+}
+
+/* ---------------- 设置弹窗：三个面板切换 ---------------- */
 let cfgSeg = 'bili';
 function setCfgSeg(name){
-  cfgSeg = (name === 'tiktok') ? 'tiktok' : 'bili';
+  cfgSeg = (name === 'tiktok' || name === 'download') ? name : 'bili';
   document.querySelectorAll('#cfgSeg .seg').forEach(el => {
     el.classList.toggle('active', el.dataset.seg === cfgSeg);
   });
   $('paneBili').style.display = cfgSeg === 'bili' ? '' : 'none';
   $('paneTiktok').style.display = cfgSeg === 'tiktok' ? '' : 'none';
+  $('paneDownload').style.display = cfgSeg === 'download' ? '' : 'none';
   $('footBili').style.display = cfgSeg === 'bili' ? '' : 'none';
   $('footTt').style.display = cfgSeg === 'tiktok' ? '' : 'none';
+  $('footDl').style.display = cfgSeg === 'download' ? '' : 'none';
 }
 
 function openSettings(seg){
   $('settingsModal').classList.add('show');
-  setCfgSeg(seg || cfgSeg);
+  setCfgSeg((typeof seg === 'string' && seg) ? seg : cfgSeg);
   cfgMsgHide();
   ttMsgHide();
+  dlMsgHide();
   $('btnCfgForce').style.display = 'none';
   loadCfgStatus();
   loadTtStatus();
+  loadDownloadDir();
 }
 
 function closeSettings(){ $('settingsModal').classList.remove('show'); }
@@ -3139,6 +3463,22 @@ document.querySelectorAll('#cfgSeg .seg').forEach(el => {
 // TikTok 代理面板
 $('btnTtSave').onclick = saveTtCfg;
 $('btnTtClear').onclick = clearTtCfg;
+// 下载目录面板与快捷工具条
+$('btnPickDir').onclick = () => pickDownloadDir(false);
+$('btnOpenDir').onclick = () => openDownloadDir(false);
+$('btnResetDir').onclick = () => clearDownloadDir(false);
+$('btnCfgPickDir').onclick = () => pickDownloadDir(true);
+$('btnDlSave').onclick = saveDownloadDirInput;
+$('btnDlOpen').onclick = () => openDownloadDir(true);
+$('btnDlClear').onclick = () => clearDownloadDir(true);
+// 通用「复制主页链接」委托
+document.addEventListener('click', ev => {
+  const copyBtn = ev.target && ev.target.closest ? ev.target.closest('[data-copy-url]') : null;
+  if(!copyBtn) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  copyText(copyBtn.getAttribute('data-copy-url') || '', copyBtn);
+});
 // 点遮罩空白处关闭；Esc 也关（弹窗里没有表单提交，不会有副作用）
 $('settingsModal').addEventListener('click', e => { if(e.target === $('settingsModal')) closeSettings(); });
 document.addEventListener('keydown', e => {
@@ -3149,6 +3489,8 @@ setPlatform('douyin');
 loadHistory();
 // 未配置时这次调用不触发任何 B站 请求，配置过才会探一次 nav 用于点亮绿点
 loadCfgStatus();
+// 桌面端拉取下载目录配置（默认浏览器下载 / 自定义文件夹）
+if(!IS_ANDROID) loadDownloadDir();
 // 关注列表：服务没起来时静默失败，不打扰首屏
 loadFollows();
 // 刷新/重开页面后，把还在跑或刚跑完的下载任务重新挂到右下角面板上。

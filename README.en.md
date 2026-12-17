@@ -33,11 +33,7 @@ The UI is a web page, but the **server runs on your own machine** (`127.0.0.1`).
 > **Bilibili needs ffmpeg for a playable "finished" file** (bundled in the Windows build);
 > **Xiaohongshu requires the full link from Share → Copy Link in the app.**
 
-> 🔧 **Fixed in 1.0.14**: Xiaohongshu parsing failed with "no embedded data found". The platform
-> began sending Chrome-fingerprinted requests to a human-verification page, while plain HTTP
-> requests still returned the real note page. The parser now switches between both channels
-> automatically and remembers which one is blocked. The Android build never shipped the
-> fingerprinted channel, so it was unaffected.
+> 🔧 **1.0.15 Update**: Added **custom download directory** selection (quick bar below the input box & *Settings → Download Directory* with native Windows folder picker, server-side direct saving, and progress tracking) and **creator homepage links** across all four platforms (open in new tab & one-click copy). Only the Windows EXE is updated in 1.0.15; the Android APK remains on `v1.0.14`.
 
 ## 🎬 What it looks like
 
@@ -133,7 +129,7 @@ Grab a build from the [**Releases**](../../releases/latest) page. Both bundles *
 
 | | |
 | --- | --- |
-| File | `multipldl-1.0.14-win64.zip` (≈ 73 MB, ≈ 166 MB unpacked) |
+| File | `multipldl-1.0.15-win64.zip` (≈ 73.5 MB, ≈ 167 MB unpacked) |
 | Dependencies | **None** — Python 3.13 and ffmpeg are bundled |
 
 1. **Extract the whole folder** (⚠️ do *not* drag the `.exe` out on its own — `_internal/` is part of it)
@@ -146,7 +142,7 @@ Grab a build from the [**Releases**](../../releases/latest) page. Both bundles *
 
 | | |
 | --- | --- |
-| File | `multipldl-1.0.14-arm64-v8a-debug.apk` (23.9 MB) |
+| File | `multipldl-1.0.14-arm64-v8a-debug.apk` (23.9 MB, in [`v1.0.14`](../../releases/tag/v1.0.14); APK unchanged in 1.0.15) |
 | ABI | `arm64-v8a` (virtually every phone since 2017) |
 | Signing | **debug-signed** — you must allow installs from unknown sources; no release signing yet |
 
@@ -316,6 +312,8 @@ The UI is optional — the server is a plain HTTP API. Once `python server.py` i
 | `GET` | `/api/bili/download` | Bilibili muxed output (requires ffmpeg) |
 | `GET` | `/api/bili/danmaku` | Danmaku XML |
 | `POST` | `/api/save` | Server-side download to disk (with progress) |
+| `GET` / `POST` / `DELETE` | `/api/download/dir` | Read / set / reset custom download directory |
+| `POST` | `/api/download/dir/pick` | Open Windows native folder picker and save selection |
 | `GET` | `/api/proxy` | Current TikTok proxy probe result |
 
 Interactive docs: open `http://127.0.0.1:8787/docs` while the server is running.
@@ -347,7 +345,7 @@ Read the status code and the parenthesised note in the error — it states which
 <details>
 <summary><b>Are my settings kept between runs?</b></summary>
 
-Yes. They live in `data/` next to the program (or `bili_config.json` / `tiktok_config.json` when running from source). Don't delete them — copy the whole folder to another machine and your settings come along.
+Yes. They live in `data/` next to the program (or `bili_config.json` / `tiktok_config.json` / `download_config.json` when running from source). Don't delete them — copy the whole folder to another machine and your settings come along.
 </details>
 
 <details>

@@ -48,10 +48,14 @@
 
 from __future__ import annotations
 
+import ctypes
+import json
 import os
 import re
 import secrets
 import shutil
+import subprocess
+import sys
 import threading
 import time
 import zipfile
@@ -69,6 +73,10 @@ CONCURRENCY = 2
 CHUNK = 256 * 1024
 # 安卓：公共「下载」目录下再建一个子目录，避免和用户自己的文件混在一起
 ANDROID_SUBDIR = "multipldl"
+# 桌面自定义下载目录配置文件名
+DOWNLOAD_CONFIG_FILE = "download_config.json"
+# 防止同时弹出多个系统文件夹选择框
+_PICK_LOCK = threading.Lock()
 
 
 def _log(message: str) -> None:
@@ -234,8 +242,8 @@ class _DesktopSink(_Sink):
             pass
 
 
-def _desktop_download_dir() -> str:
-    """桌面的「下载」目录。中文系统上可能叫「下载」，两个都试。"""
+def _default_desktop_download_dir() -> str:
+    """桌面默认「下载」目录。中文系统上可能叫「下载」，两个都试。"""
     home = os.path.expanduser("~")
     for candidate in (
         os.path.join(home, "Downloads"),
@@ -246,6 +254,292 @@ def _desktop_download_dir() -> str:
     fallback = os.path.join(runtime_paths.data_dir(), "downloads")
     os.makedirs(fallback, exist_ok=True)
     return fallback
+
+
+def _desktop_download_dir() -> str:
+    """桌面最终保存目录：优先使用用户自定义的目录，无效或未配置时回退默认目录。"""
+    custom = get_custom_download_dir()
+    if custom and _writable(custom):
+        return custom
+    return _default_desktop_download_dir()
+
+
+def download_config_path() -> str:
+    """自定义下载目录配置文件路径。"""
+    return runtime_paths.config_path(DOWNLOAD_CONFIG_FILE)
+
+
+def _read_download_config() -> Dict[str, Any]:
+    path = download_config_path()
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_download_config(data: Dict[str, Any]) -> None:
+    path = download_config_path()
+    parent = os.path.dirname(os.path.abspath(path))
+    os.makedirs(parent, exist_ok=True)
+    tmp = path + ".tmp.%s" % secrets.token_hex(4)
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def get_custom_download_dir() -> str:
+    """读取用户配置的自定义下载目录（未配置返回空串）。"""
+    return str(_read_download_config().get("save_dir") or "").strip()
+
+
+def download_dir_status() -> Dict[str, Any]:
+    """返回当前下载目录状态，供前端展示与设置面板使用。"""
+    is_android = runtime_paths.is_android()
+    custom = get_custom_download_dir()
+    if is_android:
+        default_dir = "下载/%s" % ANDROID_SUBDIR
+        custom_valid = False
+        effective = default_dir
+    else:
+        default_dir = _default_desktop_download_dir()
+        custom_valid = bool(custom) and _writable(custom)
+        effective = custom if custom_valid else default_dir
+    return {
+        "custom": custom,
+        "custom_valid": custom_valid,
+        "path": custom,
+        "effective": effective,
+        "default": default_dir,
+        "can_pick": sys.platform == "win32" and not is_android,
+        "is_android": is_android,
+        "config_file": os.path.basename(download_config_path()),
+    }
+
+
+def set_custom_download_dir(path: str) -> Dict[str, Any]:
+    """保存自定义下载目录；传空串表示恢复默认浏览器下载。"""
+    raw = (path or "").strip().strip('"').strip("'")
+    if not raw:
+        _write_download_config({"save_dir": ""})
+        _log("已清空自定义下载目录，恢复默认")
+        return download_dir_status()
+
+    target = os.path.abspath(os.path.expanduser(raw))
+    if os.path.isfile(target):
+        raise SaveError("所选路径是一个文件而不是文件夹：%s" % target)
+    if not _writable(target):
+        raise SaveError("无法写入该目录：%s，请检查路径或写入权限" % target)
+    _write_download_config({"save_dir": target})
+    _log("已设置下载目录：%s" % target)
+    return download_dir_status()
+
+
+def open_directory(path: str = "") -> str:
+    """在系统文件管理器中打开指定目录（默认打开当前生效目录）。"""
+    if runtime_paths.is_android():
+        raise SaveError("手机端暂不支持直接拉起系统文件管理器")
+    target = (path or "").strip() or download_dir_status()["effective"]
+    os.makedirs(target, exist_ok=True)
+    if sys.platform == "win32":
+        os.startfile(target)  # type: ignore[attr-defined]
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", target])
+    else:
+        subprocess.Popen(["xdg-open", target])
+    return target
+
+
+class _GUID(ctypes.Structure):
+    _fields_ = [
+        ("Data1", ctypes.c_uint32),
+        ("Data2", ctypes.c_uint16),
+        ("Data3", ctypes.c_uint16),
+        ("Data4", ctypes.c_uint8 * 8),
+    ]
+
+    @classmethod
+    def from_str(cls, text: str) -> "_GUID":
+        cleaned = text.strip("{}").replace("-", "")
+        raw = bytes.fromhex(cleaned)
+        return cls(
+            int.from_bytes(raw[0:4], "big"),
+            int.from_bytes(raw[4:6], "big"),
+            int.from_bytes(raw[6:8], "big"),
+            (ctypes.c_uint8 * 8)(*raw[8:16]),
+        )
+
+
+def _com_method(obj_ptr: ctypes.c_void_p, index: int, restype: Any, *argtypes: Any):
+    vtable = ctypes.cast(obj_ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+    fn_type = ctypes.WINFUNCTYPE(restype, ctypes.c_void_p, *argtypes)
+    return fn_type(vtable[index])
+
+
+def _com_release(obj_ptr: Optional[ctypes.c_void_p]) -> None:
+    if obj_ptr and obj_ptr.value:
+        try:
+            _com_method(obj_ptr, 2, ctypes.c_uint32)(obj_ptr)
+        except Exception:
+            pass
+
+
+def _pick_folder_ifiledialog(initial_dir: str = "") -> Optional[str]:
+    """通过 Windows COM IFileOpenDialog 弹出原生现代文件夹选择窗口（不依赖 tkinter）。"""
+    ole32 = ctypes.windll.ole32
+    shell32 = ctypes.windll.shell32
+
+    clsid_open = _GUID.from_str("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7")
+    iid_file_open = _GUID.from_str("D57C7288-D4AD-4768-BE02-9D969532D960")
+    iid_shell_item = _GUID.from_str("43826D1E-E718-42EE-BC55-A1E261C37BFE")
+
+    CLSCTX_INPROC_SERVER = 0x1
+    FOS_PICKFOLDERS = 0x20
+    FOS_FORCEFILESYSTEM = 0x40
+    FOS_PATHMUSTEXIST = 0x800
+    SIGDN_FILESYSPATH = 0x80058000
+    HRESULT_CANCELED = 0x800704C7
+
+    dlg = ctypes.c_void_p()
+    hr = ole32.CoCreateInstance(
+        ctypes.byref(clsid_open),
+        None,
+        CLSCTX_INPROC_SERVER,
+        ctypes.byref(iid_file_open),
+        ctypes.byref(dlg),
+    )
+    if hr < 0 or not dlg.value:
+        raise OSError("CoCreateInstance(IFileOpenDialog) failed: 0x%08X" % (hr & 0xFFFFFFFF))
+
+    item = ctypes.c_void_p()
+    init_item = ctypes.c_void_p()
+    path_ptr = ctypes.c_void_p()
+    ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    ole32.CoTaskMemFree.restype = None
+    try:
+        opts = ctypes.c_uint32(0)
+        _com_method(dlg, 10, ctypes.c_long, ctypes.POINTER(ctypes.c_uint32))(
+            dlg, ctypes.byref(opts)
+        )
+        _com_method(dlg, 9, ctypes.c_long, ctypes.c_uint32)(
+            dlg, opts.value | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST
+        )
+        _com_method(dlg, 17, ctypes.c_long, ctypes.c_wchar_p)(
+            dlg, "选择下载保存目录"
+        )
+
+        if initial_dir and os.path.isdir(initial_dir):
+            hr_init = shell32.SHCreateItemFromParsingName(
+                ctypes.c_wchar_p(initial_dir),
+                None,
+                ctypes.byref(iid_shell_item),
+                ctypes.byref(init_item),
+            )
+            if hr_init >= 0 and init_item.value:
+                _com_method(dlg, 12, ctypes.c_long, ctypes.c_void_p)(dlg, init_item)
+
+        hr_show = _com_method(dlg, 3, ctypes.c_long, ctypes.c_void_p)(dlg, None)
+        if (hr_show & 0xFFFFFFFF) == HRESULT_CANCELED:
+            return None
+        if hr_show < 0:
+            raise OSError("IFileOpenDialog::Show failed: 0x%08X" % (hr_show & 0xFFFFFFFF))
+
+        hr_res = _com_method(dlg, 20, ctypes.c_long, ctypes.POINTER(ctypes.c_void_p))(
+            dlg, ctypes.byref(item)
+        )
+        if hr_res < 0 or not item.value:
+            return None
+
+        hr_name = _com_method(
+            item, 5, ctypes.c_long, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)
+        )(item, ctypes.c_uint32(SIGDN_FILESYSPATH), ctypes.byref(path_ptr))
+        if hr_name < 0 or not path_ptr.value:
+            return None
+        return ctypes.wstring_at(path_ptr.value)
+    finally:
+        if path_ptr.value:
+            ole32.CoTaskMemFree(path_ptr)
+        _com_release(init_item)
+        _com_release(item)
+        _com_release(dlg)
+
+
+class _BROWSEINFOW(ctypes.Structure):
+    _fields_ = [
+        ("hwndOwner", ctypes.c_void_p),
+        ("pidlRoot", ctypes.c_void_p),
+        ("pszDisplayName", ctypes.c_void_p),
+        ("lpszTitle", ctypes.c_wchar_p),
+        ("ulFlags", ctypes.c_uint32),
+        ("lpfn", ctypes.c_void_p),
+        ("lParam", ctypes.c_ssize_t),
+        ("iImage", ctypes.c_int),
+    ]
+
+
+def _pick_folder_browse() -> Optional[str]:
+    """IFileOpenDialog 不可用时的兜底：shell32.SHBrowseForFolderW。"""
+    shell32 = ctypes.windll.shell32
+    ole32 = ctypes.windll.ole32
+    shell32.SHBrowseForFolderW.restype = ctypes.c_void_p
+    shell32.SHBrowseForFolderW.argtypes = [ctypes.POINTER(_BROWSEINFOW)]
+    shell32.SHGetPathFromIDListW.restype = ctypes.c_int
+    shell32.SHGetPathFromIDListW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+    ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    ole32.CoTaskMemFree.restype = None
+
+    display = ctypes.create_unicode_buffer(260)
+    bi = _BROWSEINFOW()
+    bi.pszDisplayName = ctypes.addressof(display)
+    bi.lpszTitle = "选择下载保存目录"
+    bi.ulFlags = 0x0001 | 0x0040  # BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE
+    pidl = shell32.SHBrowseForFolderW(ctypes.byref(bi))
+    if not pidl:
+        return None
+    try:
+        out = ctypes.create_unicode_buffer(32768)
+        if shell32.SHGetPathFromIDListW(pidl, out):
+            return out.value
+        return None
+    finally:
+        ole32.CoTaskMemFree(pidl)
+
+
+def pick_directory_dialog(initial_dir: str = "") -> Optional[str]:
+    """弹出系统文件夹选择框。取消返回 None；不支持或已打开时抛 SaveError。"""
+    if sys.platform != "win32" or runtime_paths.is_android():
+        raise SaveError("当前系统不支持弹窗选择文件夹，请直接输入或粘贴目录路径")
+    if not _PICK_LOCK.acquire(blocking=False):
+        raise SaveError("文件夹选择窗口已打开，请先在弹窗中完成选择或取消")
+
+    result: Dict[str, Any] = {"path": None, "error": None}
+
+    def _worker() -> None:
+        ole32 = ctypes.windll.ole32
+        COINIT_APARTMENTTHREADED = 0x2
+        hr_co = ole32.CoInitializeEx(None, COINIT_APARTMENTTHREADED)
+        did_init = hr_co in (0, 1)  # S_OK or S_FALSE
+        try:
+            try:
+                result["path"] = _pick_folder_ifiledialog(initial_dir)
+            except Exception:
+                result["path"] = _pick_folder_browse()
+        except Exception as exc:  # noqa: BLE001
+            result["error"] = exc
+        finally:
+            if did_init:
+                ole32.CoUninitialize()
+
+    try:
+        thread = threading.Thread(target=_worker, name="dir-picker", daemon=True)
+        thread.start()
+        thread.join()
+        if result["error"] is not None:
+            raise SaveError("打开文件夹选择框失败：%s" % result["error"])
+        return result["path"]
+    finally:
+        _PICK_LOCK.release()
 
 
 class _AndroidSink(_Sink):

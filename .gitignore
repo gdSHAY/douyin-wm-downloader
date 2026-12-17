@@ -2,6 +2,7 @@
 data/
 bili_config.json
 tiktok_config.json
+download_config.json
 *.log
 
 # Python 中间产物

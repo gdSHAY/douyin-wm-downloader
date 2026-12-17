@@ -826,6 +826,8 @@ def parse(text: str, page: int = 0, sessdata: Optional[str] = None) -> Dict[str,
     safe_title = re.sub(r'[\\/:*?"<>|\r\n\t]', "_", (info.get("title") or "bilibili")).strip()
     safe_author = re.sub(r'[\\/:*?"<>|\r\n\t]', "_", owner.get("name") or "").strip()
     filename = f"{safe_title}" + (f"_{safe_author}" if safe_author else "")
+    author_mid = str(owner.get("mid") or "").strip()
+    author_url = f"https://space.bilibili.com/{author_mid}" if author_mid else ""
 
     return {
         "platform": "bilibili",
@@ -836,7 +838,8 @@ def parse(text: str, page: int = 0, sessdata: Optional[str] = None) -> Dict[str,
         "author_avatar": owner.get("face") or "",
         # UP 主 mid：前端据此把作者名做成「看 TA 的全部作品」入口。
         # 之前只回昵称，结果解析完一个视频就没法顺着人往下走。
-        "author_mid": str(owner.get("mid") or ""),
+        "author_mid": author_mid,
+        "author_url": author_url,
         "cover": info.get("pic") or "",
         "desc": (info.get("desc") or "").strip(),
         "pubdate": info.get("pubdate") or 0,
@@ -958,6 +961,10 @@ def normalize_space_post(item: Dict[str, Any], author: Dict[str, Any]) -> Dict[s
         cover = "https:" + cover
 
     safe_title = re.sub(r'[\\/:*?"<>|\r\n\t]', "_", title or "bilibili").strip()
+    author_uid = str(author.get("sec_uid") or author.get("uid") or "").strip()
+    author_url = str(author.get("url") or "").strip() or (
+        f"https://space.bilibili.com/{author_uid}" if author_uid else ""
+    )
 
     return {
         "platform": "bilibili",
@@ -973,10 +980,12 @@ def normalize_space_post(item: Dict[str, Any], author: Dict[str, Any]) -> Dict[s
         "create_time": item.get("created") or 0,
         "author": {
             "nickname": author.get("nickname") or "",
-            "uid": author.get("sec_uid") or "",
-            "sec_uid": author.get("sec_uid") or "",
+            "uid": author_uid,
+            "sec_uid": author_uid,
+            "homepage": author_url,
             "avatar": [author.get("avatar") or ""],
         },
+        "author_url": author_url,
         "stats": {
             # B站 列表只给播放与弹幕，没有点赞 —— 不要编 0 之外的数
             "digg": 0,

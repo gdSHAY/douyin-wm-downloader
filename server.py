@@ -300,6 +300,12 @@ class TikTokConfigRequest(BaseModel):
     proxy: str = ""
 
 
+class DownloadDirRequest(BaseModel):
+    """桌面自定义下载保存目录配置。"""
+
+    path: str = ""
+
+
 class ZipItem(BaseModel):
     """打包条目：url 为直链，name 为期望文件名（可含扩展名，缺省则自动推断）。"""
 
@@ -1628,6 +1634,76 @@ def api_save_list(limit: int = Query(20, ge=1, le=100)):
 def api_save_cancel(req: SaveCancelRequest):
     """取消下载。临时文件会被删掉，公共目录里不会留下半个文件。"""
     return {"success": _saver.cancel(req.id)}
+
+
+# ---------- 自定义下载目录 ----------
+
+
+@app.get("/api/download/dir")
+def api_download_dir_get():
+    """读取当前下载保存目录状态（默认 / 自定义 / 是否可弹窗选择）。"""
+    status = disk_saver.download_dir_status()
+    status["success"] = True
+    return status
+
+
+@app.post("/api/download/dir")
+def api_download_dir_save(req: DownloadDirRequest):
+    """保存自定义下载目录；传空串表示恢复默认下载方式。"""
+    try:
+        status = disk_saver.set_custom_download_dir(req.path or "")
+    except disk_saver.SaveError as exc:
+        return _error(str(exc))
+    except OSError as exc:
+        return _error("保存下载目录失败：%s" % exc)
+    status.update({"success": True, "saved": True})
+    return status
+
+
+@app.delete("/api/download/dir")
+def api_download_dir_clear():
+    """清空自定义下载目录，恢复默认下载方式。"""
+    try:
+        status = disk_saver.set_custom_download_dir("")
+    except (disk_saver.SaveError, OSError) as exc:
+        return _error("恢复默认下载目录失败：%s" % exc)
+    status.update({"success": True, "cleared": True})
+    return status
+
+
+@app.post("/api/download/dir/pick")
+def api_download_dir_pick():
+    """弹出系统文件夹选择框，选中后直接保存为自定义下载目录。"""
+    current = disk_saver.download_dir_status()
+    initial = current.get("custom") or current.get("effective") or ""
+    try:
+        chosen = disk_saver.pick_directory_dialog(initial_dir=initial)
+    except disk_saver.SaveError as exc:
+        return _error(str(exc))
+    except Exception as exc:  # noqa: BLE001
+        return _error("打开文件夹选择框失败：%s" % exc)
+
+    if not chosen:
+        status = disk_saver.download_dir_status()
+        status.update({"success": True, "canceled": True})
+        return status
+
+    try:
+        status = disk_saver.set_custom_download_dir(chosen)
+    except (disk_saver.SaveError, OSError) as exc:
+        return _error(str(exc))
+    status.update({"success": True, "canceled": False, "saved": True})
+    return status
+
+
+@app.post("/api/download/dir/open")
+def api_download_dir_open():
+    """在系统文件管理器中打开当前生效的下载目录。"""
+    try:
+        target = disk_saver.open_directory()
+    except (disk_saver.SaveError, OSError) as exc:
+        return _error("打开下载目录失败：%s" % exc)
+    return {"success": True, "path": target}
 
 
 @app.get("/api/proxy")

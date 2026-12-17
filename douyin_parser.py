@@ -468,6 +468,8 @@ def normalize(item: Dict[str, Any], aweme_id: str, qualities: Optional[List[Dict
     music_urls = _clean_url_list((music.get("play_url") or {}).get("url_list"))
 
     desc = (item.get("desc") or "").strip()
+    sec_uid = (author.get("sec_uid") or "").strip()
+    author_url = f"https://www.douyin.com/user/{sec_uid}" if sec_uid else ""
 
     return {
         "aweme_id": item.get("aweme_id") or aweme_id,
@@ -481,11 +483,13 @@ def normalize(item: Dict[str, Any], aweme_id: str, qualities: Optional[List[Dict
         "author": {
             "nickname": author.get("nickname") or "",
             "uid": author.get("uid") or "",
-            "sec_uid": author.get("sec_uid") or "",
+            "sec_uid": sec_uid,
+            "homepage": author_url,
             "avatar": _clean_url_list(
                 ((author.get("avatar_larger") or author.get("avatar_thumb") or {}).get("url_list"))
             ),
         },
+        "author_url": author_url,
         "author_avatar": (
             _clean_url_list(
                 ((author.get("avatar_larger") or author.get("avatar_thumb") or {}).get("url_list"))

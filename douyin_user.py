@@ -284,6 +284,11 @@ def normalize_post(item: Dict[str, Any]) -> Dict[str, Any]:
 
     data["is_top"] = bool(item.get("is_top"))
     data["share_url"] = "https://www.douyin.com/video/%s" % aweme_id
+    author = data.get("author") or {}
+    if not data.get("author_url") and author.get("sec_uid"):
+        homepage = "https://www.douyin.com/user/%s" % author["sec_uid"]
+        author["homepage"] = homepage
+        data["author_url"] = homepage
     return data
 
 

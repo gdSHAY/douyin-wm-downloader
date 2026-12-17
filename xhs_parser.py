@@ -883,6 +883,8 @@ def normalize(note: dict, note_id: str, source_url: str = "") -> Dict[str, Any]:
 
     fallback_title = f"小红书笔记_{note_id}"
     filename = _clean_filename(title or desc, fallback_title)
+    author_uid = str(user.get("userId") or "").strip()
+    author_url = f"https://www.xiaohongshu.com/user/profile/{author_uid}" if author_uid else ""
 
     return {
         "note_id": note.get("noteId") or note_id,
@@ -896,10 +898,12 @@ def normalize(note: dict, note_id: str, source_url: str = "") -> Dict[str, Any]:
         "ip_location": note.get("ipLocation") or "",
         "author": {
             "nickname": user.get("nickname") or user.get("nickName") or "",
-            "uid": user.get("userId") or "",
+            "uid": author_uid,
             "sec_uid": user.get("xsecToken") or "",
+            "homepage": author_url,
             "avatar": normalize_image_url(str(user.get("avatar") or "")),
         },
+        "author_url": author_url,
         "author_avatar": normalize_image_url(str(user.get("avatar") or "")),
         "music": {"title": "", "author": "", "url": ""},
         "stats": {

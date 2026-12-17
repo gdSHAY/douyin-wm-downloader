@@ -33,10 +33,7 @@
 > **B站 要「能直接播放的成片」需要 ffmpeg**（Windows 版已内置）；
 > **小红书必须用 App 里「分享 → 复制链接」得到的完整链接**。
 
-> 🔧 **1.0.14 修复**：小红书解析报「页面里没找到内嵌数据」。原因是小红书开始把
-> 「伪装 Chrome 指纹」的请求判为人机验证（跳到验证码页），而普通 HTTP 请求反而正常。
-> 现已改成两条通道自动切换，并把「哪条被拦」记住以避免重复撞验证页。
-> 手机版依赖里本来就没有该组件，因此不受影响。
+> 🔧 **1.0.15 更新**：新增**选择下载地址**（主输入框下方 &「⚙ 设置 → 下载目录」，支持原生文件夹选择框，设置后由本地服务直存并显示进度）与全平台**作者主页链接**（支持点击打开与一键复制）。本版仅同步 Windows EXE，Android APK 沿用 `v1.0.14`。
 
 ## 🎬 它长什么样
 
@@ -130,7 +127,7 @@ B站 显示 `UID`，不会混在一起分不清。
 
 | | |
 | --- | --- |
-| 文件 | `multipldl-1.0.14-win64.zip`（≈ 73 MB，解压后 ≈ 166 MB） |
+| 文件 | `multipldl-1.0.15-win64.zip`（≈ 73.5 MB，解压后 ≈ 167 MB） |
 | 依赖 | **零** —— Python 3.13 与 ffmpeg 都已打包在内 |
 
 1. 下载后**解压整个文件夹**（⚠️ 不要只把 `.exe` 单独拖出来，`_internal/` 是它的一部分）
@@ -144,7 +141,7 @@ B站 显示 `UID`，不会混在一起分不清。
 
 | | |
 | --- | --- |
-| 文件 | `multipldl-1.0.14-arm64-v8a-debug.apk`（23.9 MB） |
+| 文件 | `multipldl-1.0.14-arm64-v8a-debug.apk`（23.9 MB，位于 [`v1.0.14`](../../releases/tag/v1.0.14)；1.0.15 未同步 APK） |
 | 架构 | `arm64-v8a`（2017 年之后绝大多数手机） |
 | 签名 | **debug 签名**，安装时需允许「未知来源」；未做 release 签名 |
 
@@ -312,6 +309,8 @@ docs/                  README 用的截图
 | `GET` | `/api/bili/download` | B站 合流成片（需要 ffmpeg） |
 | `GET` | `/api/bili/danmaku` | 弹幕 XML |
 | `POST` | `/api/save` | 服务端下载并落盘（带进度） |
+| `GET` / `POST` / `DELETE` | `/api/download/dir` | 查询 / 设置 / 清空自定义下载目录 |
+| `POST` | `/api/download/dir/pick` | 弹出 Windows 原生文件夹选择框并保存目录 |
 | `GET` | `/api/proxy` | 查询当前 TikTok 代理探测结果 |
 
 交互式接口文档：服务起来后打开 `http://127.0.0.1:8787/docs`。
@@ -343,7 +342,7 @@ docs/                  README 用的截图
 <details>
 <summary><b>我填的设置下次打开还在吗</b></summary>
 
-在。设置存在程序同目录的 `data/`（源码运行时是 `bili_config.json` / `tiktok_config.json`），别删。整个文件夹拷到别的电脑，设置也跟着走。
+在。设置存在程序同目录的 `data/`（源码运行时是 `bili_config.json` / `tiktok_config.json` / `download_config.json`），别删。整个文件夹拷到别的电脑，设置也跟着走。
 </details>
 
 <details>
