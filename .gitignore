@@ -2,6 +2,7 @@
 data/
 bili_config.json
 tiktok_config.json
+ytdlp_config.json
 download_config.json
 *.log
 

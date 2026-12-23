@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>多平台无水印下载 · 抖音 / B站 / TikTok / 小红书</title>
+<title>多平台无水印下载 · 抖音 / B站 / TikTok / 小红书 / YouTube / 更多平台</title>
 <style>
   :root{
     --bg:#f6f7f9;
@@ -55,6 +55,39 @@
   .tab.active .dot{opacity:1;background:#fff}
   .tab.disabled{cursor:not-allowed;opacity:.62}
   .tab.disabled:hover{background:var(--card);color:var(--text-2)}
+  .tab-more{flex:1.18;gap:5px;white-space:nowrap}
+  .tab-more .caret{font-size:11px;opacity:.75;display:inline-block;transition:transform .16s}
+  .tab-more.open .caret{transform:rotate(180deg)}
+
+  /* 折叠式「更多平台」抽屉 */
+  .tabs-wrap{position:relative;margin-bottom:14px}
+  .tabs-wrap .tabs{margin-bottom:0}
+  .more-panel{
+    display:none;margin-top:8px;
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:14px 16px;
+  }
+  .more-panel.open{display:block}
+  .more-group + .more-group{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+  .more-group-title{
+    font-size:11.5px;font-weight:700;color:var(--text-2);margin-bottom:8px;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+  }
+  .more-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:7px}
+  .more-item{
+    display:flex;align-items:center;gap:7px;text-align:left;
+    background:#fbfbfc;border:1px solid var(--line);border-radius:10px;
+    padding:8px 10px;font-size:13px;font-weight:600;color:var(--text);
+    cursor:pointer;transition:border-color .14s,background .14s,transform .1s;
+    font-family:inherit;
+  }
+  .more-item:hover{background:#f2f4f7;border-color:#cfd4dc}
+  .more-item .mdot{width:8px;height:8px;border-radius:50%;background:var(--mcolor,#6b7280);flex:0 0 auto}
+  .more-item .mname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .more-item .mtag{font-size:10px;font-weight:600;color:#8b93a1;flex:0 0 auto}
+  .more-item.active{background:var(--mcolor,#1b1d21);border-color:transparent;color:#fff;box-shadow:var(--shadow)}
+  .more-item.active .mdot{background:#fff}
+  .more-item.active .mtag{color:rgba(255,255,255,.85)}
 
   .card{
     background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
@@ -199,6 +232,8 @@
   .badge.plat.tt{background:rgba(1,1,1,.08);color:#111}
   /* 小红书徽标用自家红 */
   .badge.plat.xhs{background:rgba(255,36,66,.12);color:#d81b39}
+  /* 扩展平台通用徽标 */
+  .badge.plat.ext{background:rgba(15,23,42,.08);color:var(--pcolor,#1b1d21)}
   .sub-author{margin-left:8px;color:var(--text-2);font-size:12px}
 
   /* 图集 */
@@ -471,10 +506,15 @@
   .cfg-seg .seg.active{background:#111;border-color:#111;color:#fff}
   .cfg-seg .seg .st{width:7px;height:7px;border-radius:50%;background:#c9ced6;display:block;flex:0 0 auto}
   .cfg-seg .seg .st.on{background:#22c55e}
-  #ttProxy{
+  #ttProxy,#ytProxy{
     min-height:0;font-size:13px;
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
   }
+  #ytCookies{
+    min-height:132px;font-size:12.5px;line-height:1.55;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+  }
+  .cfg-seg{flex-wrap:wrap}
   .modal-foot .foot-group{display:flex;gap:9px;flex-wrap:wrap}
 
   @media (max-width:560px){
@@ -491,20 +531,66 @@
 <body>
 <div class="wrap">
 
-  <button class="btn-settings" id="btnSettings" title="B站 登录 Cookie / TikTok 代理 / 自定义下载目录">
+  <button class="btn-settings" id="btnSettings" title="B站 登录 Cookie / TikTok 代理 / YouTube 与海外 Cookie / 自定义下载目录">
     <span class="st"></span>设置
   </button>
 
   <header>
     <div class="logo"><span class="dot"></span>多平台无水印下载</div>
-    <div class="sub">粘贴链接自动识别平台 · 一键解析无水印视频 / 高清图集</div>
+    <div class="sub">粘贴任意平台链接自动识别 · 支持抖音 / B站 / TikTok / 小红书 / YouTube 及 KuKuTool 全平台</div>
   </header>
 
-  <div class="tabs" id="tabs">
-    <button class="tab active" data-platform="douyin"><span class="dot"></span>抖音</button>
-    <button class="tab" data-platform="bilibili"><span class="dot"></span>B站</button>
-    <button class="tab" data-platform="tiktok"><span class="dot"></span>TikTok</button>
-    <button class="tab" data-platform="xiaohongshu"><span class="dot"></span>小红书</button>
+  <div class="tabs-wrap" id="tabsWrap">
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-platform="douyin"><span class="dot"></span>抖音</button>
+      <button class="tab" data-platform="bilibili"><span class="dot"></span>B站</button>
+      <button class="tab" data-platform="tiktok"><span class="dot"></span>TikTok</button>
+      <button class="tab" data-platform="xiaohongshu"><span class="dot"></span>小红书</button>
+      <button class="tab tab-more" id="btnMorePlatforms" type="button" aria-expanded="false" aria-controls="morePlatformsPanel">
+        <span class="dot"></span><span id="moreLabel">更多平台</span><span class="caret">▾</span>
+      </button>
+    </div>
+
+    <div class="more-panel" id="morePlatformsPanel" role="region" aria-label="YouTube 与其他支持平台">
+      <div class="more-group">
+        <div class="more-group-title">
+          <span>视频与海外社交（自动走代理 · 支持 Cookie）</span>
+          <span>支持视频 / MP3 / 图文</span>
+        </div>
+        <div class="more-grid">
+          <button type="button" class="more-item" data-platform="youtube" style="--mcolor:#ff0033"><span class="mdot"></span><span class="mname">YouTube</span><span class="mtag">视频/MP3</span></button>
+          <button type="button" class="more-item" data-platform="instagram" style="--mcolor:#e1306c"><span class="mdot"></span><span class="mname">Instagram</span><span class="mtag">视频/图文</span></button>
+          <button type="button" class="more-item" data-platform="facebook" style="--mcolor:#1877f2"><span class="mdot"></span><span class="mname">Facebook</span><span class="mtag">视频/图文</span></button>
+          <button type="button" class="more-item" data-platform="twitter" style="--mcolor:#0f1419"><span class="mdot"></span><span class="mname">Twitter / X</span><span class="mtag">视频/图文</span></button>
+          <button type="button" class="more-item" data-platform="pinterest" style="--mcolor:#e60023"><span class="mdot"></span><span class="mname">Pinterest</span><span class="mtag">原图/视频</span></button>
+        </div>
+      </div>
+
+      <div class="more-group">
+        <div class="more-group-title">
+          <span>国内视频与社区（KuKuTool 同款 · 直连）</span>
+          <span>无水印直链 / 原图打包</span>
+        </div>
+        <div class="more-grid">
+          <button type="button" class="more-item" data-platform="kuaishou" style="--mcolor:#ff4906"><span class="mdot"></span><span class="mname">快手</span><span class="mtag">视频/图集</span></button>
+          <button type="button" class="more-item" data-platform="weibo" style="--mcolor:#e6162d"><span class="mdot"></span><span class="mname">微博</span><span class="mtag">视频/实况</span></button>
+          <button type="button" class="more-item" data-platform="zhihu" style="--mcolor:#0066ff"><span class="mdot"></span><span class="mname">知乎</span><span class="mtag">视频/原图</span></button>
+          <button type="button" class="more-item" data-platform="haokan" style="--mcolor:#ff5722"><span class="mdot"></span><span class="mname">好看视频</span><span class="mtag">高清视频</span></button>
+          <button type="button" class="more-item" data-platform="tieba" style="--mcolor:#3385ff"><span class="mdot"></span><span class="mname">百度贴吧</span><span class="mtag">视频/原图</span></button>
+          <button type="button" class="more-item" data-platform="xigua" style="--mcolor:#fa2c3b"><span class="mdot"></span><span class="mname">西瓜视频</span><span class="mtag">高清视频</span></button>
+        </div>
+      </div>
+
+      <div class="more-group">
+        <div class="more-group-title">
+          <span>通用引擎（yt-dlp · 支持 1700+ 站点）</span>
+          <span>粘贴任意链接自动识别</span>
+        </div>
+        <div class="more-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+          <button type="button" class="more-item" data-platform="other" style="--mcolor:#6366f1"><span class="mdot"></span><span class="mname">其他平台 (1700+)</span><span class="mtag">通用/MP3</span></button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="card">
@@ -604,6 +690,7 @@
     <div class="cfg-seg" id="cfgSeg">
       <button class="seg active" data-seg="bili"><span class="st" id="segDotBili"></span>B站 账号</button>
       <button class="seg" data-seg="tiktok"><span class="st" id="segDotTt"></span>TikTok 代理</button>
+      <button class="seg" data-seg="ytdlp"><span class="st" id="segDotYt"></span>YouTube / 海外</button>
       <button class="seg" data-seg="download"><span class="st" id="segDotDl"></span>下载目录</button>
     </div>
 
@@ -685,6 +772,41 @@
         </details>
       </div><!-- /paneTiktok -->
 
+      <div class="cfg-pane" id="paneYtdlp" style="display:none">
+        <div class="cfg-status" id="ytStatus">正在读取配置…</div>
+
+        <label class="cfg-label" for="ytCookies">粘贴 Cookies（Netscape cookies.txt 全文，可选）</label>
+        <textarea id="ytCookies" spellcheck="false" autocomplete="off"
+          placeholder="当 YouTube / Instagram / X / Facebook 提示需要登录验证（如「Sign in to confirm you're not a bot」）时：
+
+用浏览器插件「Get cookies.txt LOCALLY」导出对应网站的 cookies.txt，整段粘贴到这里。
+留空不影响无需登录的公开链接。"></textarea>
+
+        <label class="cfg-label" for="ytProxy">独立代理地址（可选，留空自动复用 TikTok 代理设置）</label>
+        <input id="ytProxy" type="text" spellcheck="false" autocomplete="off"
+          placeholder="留空 = 自动复用 TikTok 代理（如 http://127.0.0.1:7890）">
+
+        <div class="cfg-msg" id="ytMsg"></div>
+
+        <details class="cfg-help">
+          <summary>什么时候需要给 YouTube / 海外平台填 Cookie？（点开看）</summary>
+          <p style="margin:9px 0 0">
+            大部分代理出口 IP 会被 YouTube 要求登录验证（<code>Sign in to confirm you're not a bot</code>），
+            Instagram / Facebook / X 的部分内容也需要登录态。这是平台风控，本工具不绕过验证，
+            而是使用<b>你自己导出的 Cookies</b> 以正常登录态解析下载。
+          </p>
+          <ol>
+            <li>在已登录 YouTube 的浏览器里安装插件 <b>Get cookies.txt LOCALLY</b>。</li>
+            <li>打开 <code>youtube.com</code>，点击插件导出 <b>Netscape</b> 格式的 cookies.txt。</li>
+            <li>把文件内容粘贴到上方文本框 → 点「保存配置」即可（无需重启服务）。</li>
+          </ol>
+          <p style="margin:9px 0 0">
+            🔒 Cookies 仅保存在本机 <code>ytdlp_config.json</code>（已加入 <code>.gitignore</code>），
+            界面不会回显明文，也不会外传或主动读取你的浏览器数据库。
+          </p>
+        </details>
+      </div><!-- /paneYtdlp -->
+
       <div class="cfg-pane" id="paneDownload" style="display:none">
         <div class="cfg-status" id="dlStatus">正在读取下载目录配置…</div>
 
@@ -722,6 +844,10 @@
       <div class="foot-group" id="footTt" style="display:none">
         <button class="btn-primary" id="btnTtSave">保存并检测</button>
         <button class="btn-ghost" id="btnTtClear">清除代理</button>
+      </div>
+      <div class="foot-group" id="footYtdlp" style="display:none">
+        <button class="btn-primary" id="btnYtSave">保存配置</button>
+        <button class="btn-ghost" id="btnYtClear">清除已保存</button>
       </div>
       <div class="foot-group" id="footDl" style="display:none">
         <button class="btn-primary" id="btnDlSave">保存目录</button>
@@ -800,20 +926,169 @@ const PLATFORMS = {
     demo: '',
     demoHint: '小红书没有通用示例链接：每条笔记的 xsec_token 都是独有的、且会过期，所以必须用你自己刚复制的那条链接。请在 App 里打开笔记 → 右上角「分享」→「复制链接」。',
     empty: '请先粘贴小红书分享链接'
+  },
+  youtube: {
+    name: 'YouTube', folded: true, overseas: true,
+    color: '#ff0033', grad: 'linear-gradient(135deg,#ff4d6a,#ff0033)',
+    placeholder: '粘贴 YouTube 视频 / Shorts 链接\n例如：https://www.youtube.com/watch?v=WJvo6fZf1gA  或  https://youtu.be/xxxxx',
+    hint: '支持 youtube.com / youtu.be / Shorts。高清档位（1080P/2K/4K）自动通过 ffmpeg 合流 MP4，并支持一键提取 MP3 音频。若代理节点触发「Sign in to confirm you\'re not a bot」，请在右上角「⚙ 设置 → YouTube / 海外」粘贴导出的 cookies.txt 或切换代理节点。',
+    demo: 'https://www.youtube.com/watch?v=WJvo6fZf1gA',
+    empty: '请先粘贴 YouTube 视频链接'
+  },
+  kuaishou: {
+    name: '快手', folded: true, overseas: false,
+    color: '#ff4906', grad: 'linear-gradient(135deg,#ff7847,#ff4906)',
+    placeholder: '粘贴快手分享链接或整段文案（支持 v.kuaishou.com 短链）\n例如：https://v.kuaishou.com/xxxxxx',
+    hint: '支持快手无水印短视频与图集原图（直连解析，无需代理）。',
+    demo: '', demoHint: '快手暂无固定示例链接，请从快手 App 复制分享链接粘贴进来。',
+    empty: '请先粘贴快手视频或图集链接'
+  },
+  weibo: {
+    name: '微博', folded: true, overseas: false,
+    color: '#e6162d', grad: 'linear-gradient(135deg,#ff5165,#e6162d)',
+    placeholder: '粘贴微博视频、博文或 t.cn 短链\n例如：https://weibo.com/123456/AbCdEf',
+    hint: '支持微博视频、图文原图与实况照片（直连解析；若受登录限制可在「⚙ 设置 → YouTube / 海外」配置 Cookie）。',
+    demo: '', demoHint: '请粘贴你要解析的微博视频或图文链接。',
+    empty: '请先粘贴微博链接'
+  },
+  instagram: {
+    name: 'Instagram', folded: true, overseas: true,
+    color: '#e1306c', grad: 'linear-gradient(135deg,#f77737,#e1306c 55%,#833ab4)',
+    placeholder: '粘贴 Instagram 帖子、Reels、IGTV 链接\n例如：https://www.instagram.com/reel/xxxxxx/',
+    hint: '支持公开帖子、Reels、IGTV 与图文（自动复用海外代理；受登录限制时请在「⚙ 设置 → YouTube / 海外」粘贴 cookies.txt）。',
+    demo: '', demoHint: '请粘贴公开的 Instagram 帖子或 Reels 链接。',
+    empty: '请先粘贴 Instagram 链接'
+  },
+  facebook: {
+    name: 'Facebook', folded: true, overseas: true,
+    color: '#1877f2', grad: 'linear-gradient(135deg,#4f9cf9,#1877f2)',
+    placeholder: '粘贴 Facebook 视频、Reels、Watch 或 fb.watch 短链',
+    hint: '支持公开 Facebook 视频、Watch、Reels 与图文（自动复用海外代理）。',
+    demo: '', demoHint: '请粘贴公开的 Facebook 视频或帖子链接。',
+    empty: '请先粘贴 Facebook 链接'
+  },
+  twitter: {
+    name: 'Twitter / X', folded: true, overseas: true,
+    color: '#0f1419', grad: 'linear-gradient(135deg,#334155,#0f1419)',
+    placeholder: '粘贴 X (Twitter) 推文链接\n例如：https://x.com/user/status/1234567890',
+    hint: '支持 X / Twitter 视频、GIF 与公开图片（自动复用海外代理，部分敏感/受限推文需在设置里配 Cookie）。',
+    demo: '', demoHint: '请粘贴一条含视频或图片的 X / Twitter 推文链接。',
+    empty: '请先粘贴 Twitter / X 链接'
+  },
+  pinterest: {
+    name: 'Pinterest', folded: true, overseas: true,
+    color: '#e60023', grad: 'linear-gradient(135deg,#ff4757,#e60023)',
+    placeholder: '粘贴 Pinterest Pin 或 pin.it 短链',
+    hint: '支持视频 Pin 与高清 originals 原图提取（自动复用海外代理）。',
+    demo: '', demoHint: '请粘贴一条 Pinterest Pin 或 pin.it 短链。',
+    empty: '请先粘贴 Pinterest 链接'
+  },
+  zhihu: {
+    name: '知乎', folded: true, overseas: false,
+    color: '#0066ff', grad: 'linear-gradient(135deg,#3b82f6,#0066ff)',
+    placeholder: '粘贴知乎回答、专栏文章或视频链接\n例如：https://www.zhihu.com/question/.../answer/...',
+    hint: '支持知乎视频、回答与专栏高清原图提取（直连解析）。',
+    demo: '', demoHint: '请粘贴含视频或图片的知乎回答 / 专栏链接。',
+    empty: '请先粘贴知乎链接'
+  },
+  haokan: {
+    name: '好看视频', folded: true, overseas: false,
+    color: '#ff5722', grad: 'linear-gradient(135deg,#ff8a65,#ff5722)',
+    placeholder: '粘贴好看视频链接（haokan.baidu.com/v?vid=...）',
+    hint: '支持百度好看视频多档清晰度 MP4 无水印解析（直连）。',
+    demo: '', demoHint: '请粘贴一条好看视频详情链接。',
+    empty: '请先粘贴好看视频链接'
+  },
+  tieba: {
+    name: '百度贴吧', folded: true, overseas: false,
+    color: '#3385ff', grad: 'linear-gradient(135deg,#60a5fa,#3385ff)',
+    placeholder: '粘贴百度贴吧帖子链接（https://tieba.baidu.com/p/...）',
+    hint: '支持提取贴吧帖子内视频与全部原图/表情包并打包下载（直连）。',
+    demo: '', demoHint: '请粘贴一条百度贴吧帖子链接。',
+    empty: '请先粘贴百度贴吧帖子链接'
+  },
+  xigua: {
+    name: '西瓜视频', folded: true, overseas: false,
+    color: '#fa2c3b', grad: 'linear-gradient(135deg,#ff6b6b,#fa2c3b)',
+    placeholder: '粘贴西瓜视频链接（ixigua.com / v.ixigua.com）',
+    hint: '支持西瓜视频免费公开视频多档清晰度下载（直连解析）。',
+    demo: '', demoHint: '请粘贴一条西瓜视频详情链接。',
+    empty: '请先粘贴西瓜视频链接'
+  },
+  other: {
+    name: '其他平台', folded: true, overseas: false,
+    color: '#6366f1', grad: 'linear-gradient(135deg,#818cf8,#6366f1)',
+    placeholder: '粘贴任意受支持网站的视频或音频链接（Vimeo / Reddit / Twitch / SoundCloud / Dailymotion / Threads 等 1700+ 站点）',
+    hint: '基于 yt-dlp 通用引擎，支持 1700+ 网站（直连优先，失败自动切代理重试），并支持 ffmpeg 合流 MP4 与提取 MP3 音频。',
+    demo: '', demoHint: '直接粘贴任意视频网站链接，点击「开始解析」即可。',
+    empty: '请先粘贴要解析的链接'
   }
 };
 
-/* 与后端一致的平台识别规则（顺序即优先级） */
-const PLATFORM_RULES = [
-  ['bilibili', /(bilibili\.com|b23\.tv|acg\.tv|BV[0-9A-Za-z]{10})/i],
-  ['xiaohongshu', /(xiaohongshu\.com|xhslink\.(?:com|cn))/i],
-  ['tiktok', /(tiktok\.com|tiktokv\.com)/i],
-  ['douyin', /(douyin\.com|iesdouyin\.com)/i]
+/* 与后端一致的精确主机名平台识别规则（防止 x.com 误伤 netflix.com、t.cn 误伤 test.cn） */
+const PLATFORM_HOST_RULES = [
+  ['bilibili', ['bilibili.com', 'b23.tv', 'acg.tv']],
+  ['xiaohongshu', ['xiaohongshu.com', 'xhslink.com', 'xhslink.cn']],
+  ['tiktok', ['tiktok.com', 'tiktokv.com', 'tiktokv.us']],
+  ['douyin', ['douyin.com', 'iesdouyin.com']],
+  ['youtube', ['youtube.com', 'youtu.be', 'youtube-nocookie.com']],
+  ['kuaishou', ['kuaishou.com', 'chenzhongtech.com', 'kuaishoupay.com', 'kwai.com', 'kwaixiaodian.com']],
+  ['weibo', ['weibo.com', 'weibo.cn', 't.cn']],
+  ['instagram', ['instagram.com', 'instagr.am', 'ig.me']],
+  ['facebook', ['facebook.com', 'fb.watch', 'fb.com']],
+  ['twitter', ['twitter.com', 'x.com', 'fxtwitter.com', 'vxtwitter.com', 't.co']],
+  ['pinterest', ['pin.it']],
+  ['zhihu', ['zhihu.com']],
+  ['haokan', ['haokan.baidu.com', 'sv.baidu.com']],
+  ['tieba', ['tieba.baidu.com']],
+  ['xigua', ['ixigua.com']]
 ];
-function detectPlatform(text){
-  const t = text || '';
-  for(const rule of PLATFORM_RULES){ if(rule[1].test(t)) return rule[0]; }
+const _URL_SCAN_RE = /https?:\/\/([^\s/:?#<>"'，。！？、；：）)】》”’]+)/gi;
+const _BARE_HOST_SCAN_RE = /(?:^|[\s"'(\[（【])((?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com|kuaishou\.com|chenzhongtech\.com|kuaishoupay\.com|kwai\.com|kwaixiaodian\.com|weibo\.com|weibo\.cn|t\.cn|instagram\.com|instagr\.am|ig\.me|facebook\.com|fb\.watch|fb\.com|twitter\.com|x\.com|fxtwitter\.com|vxtwitter\.com|t\.co|pinterest\.[a-z]{2,3}(?:\.[a-z]{2})?|pin\.it|zhihu\.com|haokan\.baidu\.com|sv\.baidu\.com|tieba\.baidu\.com|ixigua\.com|bilibili\.com|b23\.tv|acg\.tv|xiaohongshu\.com|xhslink\.(?:com|cn)|tiktok\.com|tiktokv\.com|douyin\.com|iesdouyin\.com))(?=[/?#\s"'，。！？、；：）)】》”’]|$)/gi;
+function _matchHost(host){
+  const h = String(host || '').toLowerCase().replace(/\.$/, '');
+  if(!h) return '';
+  if(/^(?:[a-z0-9-]+\.)*pinterest\.(?:com|[a-z]{2}|[a-z]{2}\.[a-z]{2}|co\.[a-z]{2})$/.test(h)) return 'pinterest';
+  for(const rule of PLATFORM_HOST_RULES){
+    for(const suf of rule[1]){
+      if(h === suf || h.endsWith('.' + suf)) return rule[0];
+    }
+  }
   return '';
+}
+function detectPlatform(text){
+  const t = String(text || '').trim();
+  if(!t) return '';
+  if(/\bBV[0-9A-Za-z]{10}\b/.test(t)) return 'bilibili';
+  let m;
+  _URL_SCAN_RE.lastIndex = 0;
+  while((m = _URL_SCAN_RE.exec(t)) !== null){
+    const hit = _matchHost(m[1]);
+    if(hit) return hit;
+  }
+  _BARE_HOST_SCAN_RE.lastIndex = 0;
+  while((m = _BARE_HOST_SCAN_RE.exec(t)) !== null){
+    const hit = _matchHost(m[1]);
+    if(hit) return hit;
+  }
+  _URL_SCAN_RE.lastIndex = 0;
+  while((m = _URL_SCAN_RE.exec(t)) !== null){
+    const h = String(m[1] || '').toLowerCase();
+    if(h && h.includes('.') && h !== 'localhost' && !/^127\.|^10\.|^192\.168\.|^169\.254\./.test(h)){
+      return 'other';
+    }
+  }
+  return '';
+}
+
+function toggleMorePanel(force){
+  const panel = $('morePlatformsPanel');
+  const btn = $('btnMorePlatforms');
+  if(!panel || !btn) return;
+  const open = (force === undefined) ? !panel.classList.contains('open') : !!force;
+  panel.classList.toggle('open', open);
+  btn.classList.toggle('open', open);
+  if(btn.setAttribute) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
 let platform = 'douyin';
@@ -825,11 +1100,26 @@ function setPlatform(name, opts){
   platform = name;
   opts = opts || {};
 
+  const isFolded = !!conf.folded;
   document.querySelectorAll('.tab').forEach(tab => {
-    const key = tab.dataset.platform;
+    const key = tab.dataset && tab.dataset.platform;
+    if(!key) return;
     const isActive = key === name;
     tab.classList.toggle('active', isActive);
-    tab.style.setProperty('--tab-color', PLATFORMS[key].color);
+    if(PLATFORMS[key]) tab.style.setProperty('--tab-color', PLATFORMS[key].color);
+  });
+  const moreBtn = $('btnMorePlatforms');
+  const moreLbl = $('moreLabel');
+  if(moreBtn){
+    moreBtn.classList.toggle('active', isFolded);
+    moreBtn.style.setProperty('--tab-color', isFolded ? conf.color : '#6b7280');
+  }
+  if(moreLbl){
+    moreLbl.textContent = isFolded ? conf.name : '更多平台';
+  }
+  document.querySelectorAll('.more-item').forEach(el => {
+    const key = el.dataset && el.dataset.platform;
+    el.classList.toggle('active', key === name);
   });
 
   document.documentElement.style.setProperty('--brand', conf.color);
@@ -847,7 +1137,8 @@ function setPlatform(name, opts){
     current = null;
     bili = null;
     tt = null;
-    // 用户主页卡片只在抖音下有意义；切到别的平台还留着，会让人以为链接粘串了
+    genericState = null;
+    // 用户主页卡片只在抖音/B站下有意义；切到别的平台还留着，会让人以为链接粘串了
     $('userCard').style.display = 'none';
   }
   loadHistory();
@@ -949,11 +1240,12 @@ function useServerSave(){
 /* 判据只有一条：本机 /api/ 下的链接 = 打算下载的东西。
    刻意不维护「哪些 /api/ 端点会吐字节」的白名单 —— 那种清单一定会漏
    （第一版就漏了 /api/bili/danmaku，用户点下载弹幕照样没反应），而且每加一个
-   端点都要回来改。唯一必须排除的是 /api/save 与 /api/download/dir 配置接口。 */
+   端点都要回来改。唯一必须排除的是 /api/save 与配置接口。 */
 function isSaveLink(href){
   const path = saveRelative(href);
   if(path.indexOf('/api/') !== 0) return false;
   if(path === '/api/download/dir' || path.indexOf('/api/download/dir/') === 0) return false;
+  if(path === '/api/ytdlp/config' || path.indexOf('/api/ytdlp/config?') === 0) return false;
   return path !== '/api/save' && path.indexOf('/api/save?') !== 0 && path.indexOf('/api/save/') !== 0;
 }
 
@@ -1211,6 +1503,7 @@ let current = null;      // 抖音：当前作品数据
 let currentIdx = 0;      // 抖音：当前选中的清晰度索引
 let bili = null;         // B站：当前作品状态
 let tt = null;           // TikTok：当前作品状态
+let genericState = null; // YouTube / KuKuTool 扩展平台当前作品状态
 
 async function doParse(){
   const text = input.value.trim();
@@ -1265,7 +1558,14 @@ async function doParse(){
     if(json.platform === 'bilibili'){ renderBilibili(json.data); }
     else if(json.platform === 'tiktok'){ renderTiktok(json.data); }
     else if(json.platform === 'xiaohongshu'){ renderXhs(json.data); }
-    else{ renderDouyin(json.data); }
+    else if(json.platform === 'douyin'){ renderDouyin(json.data); }
+    else{
+      const pName = json.platform || target;
+      if(PLATFORMS[pName] && pName !== platform){
+        setPlatform(pName, {keepInput:true});
+      }
+      renderGeneric(json.data);
+    }
     saveHistory(json.platform || target, json.data, text);
   }catch(e){
     showError(
@@ -2105,6 +2405,156 @@ function renderTiktok(d){
   renderTtQuality(d);
   renderTtActions(d);
   $('imgsBox').innerHTML = '';
+  result.style.display = 'block';
+}
+
+/* ---------------- YouTube / KuKuTool 扩展平台渲染 ---------------- */
+function genericVideoHref(d, q){
+  if(!q) return '#';
+  const plat = d.platform || 'other';
+  if(d.engine === 'ytdlp'){
+    const audioId = (d.best_audio && d.best_audio.format_id) || '';
+    return API_BASE + '/api/ytdlp/download' +
+      '?url=' + encodeURIComponent(d.source_url || d.url || '') +
+      '&platform=' + encodeURIComponent(plat) +
+      '&format_id=' + encodeURIComponent(q.format_id || '') +
+      '&audio_id=' + encodeURIComponent(audioId) +
+      '&has_audio=' + (q.has_audio ? '1' : '0') +
+      '&name=' + encodeURIComponent(d.filename || 'video');
+  }
+  return dl(q.url, (d.filename || 'video') + '.mp4');
+}
+
+function genericAudioHref(d){
+  return API_BASE + '/api/ytdlp/audio' +
+    '?url=' + encodeURIComponent(d.source_url || d.url || '') +
+    '&platform=' + encodeURIComponent(d.platform || 'other') +
+    '&name=' + encodeURIComponent(d.filename || 'audio');
+}
+
+function renderGenericActions(d){
+  const q = (genericState && genericState.qualities && genericState.qualities[genericState.qnIdx]) || null;
+  const acts = [];
+  if(q){
+    const label = d.engine === 'ytdlp'
+      ? ('⬇ 下载视频' + (q.needs_mux ? '（合流 MP4）' : '（MP4）'))
+      : ('⬇ 下载无水印视频（' + escapeHtml(q.label || 'MP4') + '）');
+    acts.push('<a class="btn-dl" id="aGenDl" href="' + genericVideoHref(d, q) + '">' + label + '</a>');
+  }
+  if(d.engine === 'ytdlp' && d.ffmpeg && d.ffmpeg.available){
+    acts.push('<a class="btn-dl sec" href="' + genericAudioHref(d) + '">提取音频 MP3</a>');
+  }
+  if(d.cover){
+    acts.push('<a class="btn-dl sec" href="' + dl(d.cover, (d.filename || 'cover') + '_封面.jpg') + '">下载封面</a>');
+  }
+  if(q && q.url){
+    acts.push('<button class="btn-dl gray" id="btnGenCopy" style="border:none">复制直链</button>');
+  }else if(d.images && d.images.length){
+    acts.push('<button class="btn-dl gray" id="btnGenCopy" style="border:none">复制图片链接</button>');
+  }
+  $('actions').innerHTML = acts.join('');
+
+  const copyBtn = $('btnGenCopy');
+  if(copyBtn){
+    copyBtn.onclick = () => copyText((q && q.url) || (d.images && d.images[0]) || d.cover || '', copyBtn);
+  }
+}
+
+function renderGenericQuality(d){
+  const qbox = $('qualityBox');
+  let html = '';
+  const qs = (genericState && genericState.qualities) || [];
+  if(qs.length > 1){
+    html += '<div class="quality"><label>画质</label><select id="gqsel">' +
+      qs.map((q, i) => {
+        const sizeTxt = q.size ? ' · 约 ' + fmtSize(q.size) : '';
+        return '<option value="' + i + '"' + (i === genericState.qnIdx ? ' selected' : '') + '>' +
+          escapeHtml((q.label || ('档位 ' + (i + 1))) + sizeTxt) +
+          (i === 0 ? ' · 最高画质' : '') + '</option>';
+      }).join('') +
+      '</select><span class="tag-hd">共' + qs.length + '档可用</span></div>';
+  }else if(qs.length === 1){
+    const only = qs[0];
+    html += '<div class="quality"><label>画质</label>' +
+      '<span class="tag-hd">' + escapeHtml(only.label || '默认') + '</span>' +
+      (only.size ? '<span class="tag-fallback">' + fmtSize(only.size) + '</span>' : '') + '</div>';
+  }
+  if(PLATFORMS[d.platform] && PLATFORMS[d.platform].overseas){
+    const pTxt = (d.proxy && d.proxy.configured) ? ('代理 ' + d.proxy.value) : '直连 / 未检测到代理';
+    html += '<div class="quality"><label>网络</label>' +
+      '<span class="' + ((d.proxy && d.proxy.configured) ? 'tag-hd' : 'tag-fallback') + '">' + escapeHtml(pTxt) + '</span>' +
+      '<button class="btn-mini" id="btnGenYtCfg" style="border:none">Cookie / 代理设置 →</button></div>';
+  }
+  if(d.hint){
+    html += '<div class="notice">' + escapeHtml(d.hint) + '</div>';
+  }
+  qbox.innerHTML = html;
+
+  const sel = $('gqsel');
+  if(sel){
+    sel.onchange = e => {
+      genericState.qnIdx = parseInt(e.target.value, 10) || 0;
+      renderGenericActions(d);
+    };
+  }
+  const cfgBtn = $('btnGenYtCfg');
+  if(cfgBtn) cfgBtn.onclick = () => openSettings('ytdlp');
+}
+
+function renderGeneric(d){
+  const plat = (d.platform || platform || 'other').toLowerCase();
+  dlPlatform = plat;
+  current = null;
+  bili = null;
+  tt = null;
+  genericState = {
+    platform: plat,
+    qualities: Array.isArray(d.qualities) ? d.qualities : [],
+    qnIdx: 0,
+    lastData: d
+  };
+
+  const pconf = PLATFORMS[plat] || { name: d.platform_label || plat, color: '#6366f1' };
+  const pLabel = d.platform_label || pconf.name;
+  const media = $('media');
+  if(d.preview_url && (!d.engine || d.engine === 'native' || genericState.qualities.some(q => q.is_progressive))){
+    media.innerHTML =
+      '<video id="player" src="' + proxy(d.preview_url) + '" controls playsinline preload="metadata" ' +
+      'style="width:100%;border-radius:12px;background:#000" ' +
+      (d.cover ? 'poster="' + proxy(d.cover) + '"' : '') + '></video>';
+  }else if(d.cover){
+    media.innerHTML =
+      '<div class="cover-wrap"><img src="' + proxy(d.cover) + '" alt="封面">' +
+      '<span class="badge-live">' + escapeHtml(pLabel) + '</span></div>';
+  }else{
+    media.innerHTML = '';
+  }
+
+  $('title').innerHTML = escapeHtml(d.title || pLabel) +
+    '<span class="badge plat ext" style="--pcolor:' + escapeHtml(pconf.color || '#1b1d21') + '">' +
+    escapeHtml(pLabel) + (d.engine === 'ytdlp' ? ' · yt-dlp' : ' · 原生') + '</span>';
+  $('title').title = d.title || '';
+
+  const authorName = (d.author && (d.author.nickname || d.author.name)) || '';
+  const authorUrl = d.author_url || (d.author && d.author.url) || '';
+  $('author').innerHTML = (authorName || authorUrl)
+    ? ((d.author_avatar ? '<img src="' + proxy(d.author_avatar) + '" alt="">' : '') +
+       (authorName ? '<span>' + escapeHtml(authorName) + '</span>' : '') +
+       authorHomeControls(authorUrl))
+    : '';
+
+  const meta = [];
+  if(d.duration) meta.push('时长 <b>' + fmtDuration(d.duration) + '</b>');
+  if(d.stats && d.stats.play) meta.push('播放 <b>' + fmt(d.stats.play) + '</b>');
+  if(d.stats && d.stats.digg) meta.push('点赞 <b>' + fmt(d.stats.digg) + '</b>');
+  if(d.stats && d.stats.comment) meta.push('评论 <b>' + fmt(d.stats.comment) + '</b>');
+  if(d.create_time) meta.push('发布于 <b>' + fmtTime(d.create_time) + '</b>');
+  if(d.images && d.images.length) meta.push('图片 <b>' + d.images.length + ' 张</b>');
+  $('meta').innerHTML = meta.join('　');
+
+  renderGenericQuality(d);
+  renderGenericActions(d);
+  renderImageBox(d, { liveLabel: '实况', liveMissingHint: false });
   result.style.display = 'block';
 }
 
@@ -3301,18 +3751,107 @@ async function openDownloadDir(fromSettings){
   }
 }
 
-/* ---------------- 设置弹窗：三个面板切换 ---------------- */
+/* ---------------- YouTube / 海外通用平台配置面板 ---------------- */
+function ytMsg(kind, html){
+  const box = $('ytMsg');
+  if(!box) return;
+  box.className = 'cfg-msg show ' + kind;
+  box.innerHTML = html;
+}
+function ytMsgHide(){
+  const box = $('ytMsg');
+  if(box) box.className = 'cfg-msg';
+}
+function renderYtdlpStatus(payload){
+  const ck = payload.cookies || {};
+  const lines = [];
+  lines.push('引擎：<b>yt-dlp ' + escapeHtml(payload.ytdlp_version || (payload.ytdlp_available ? '已安装' : '未安装')) + '</b>' +
+    ' · ffmpeg：<b>' + (payload.ffmpeg_available ? '可用' : '未找到') + '</b>' +
+    (payload.js_runtime ? (' · JS 运行时：<b>' + escapeHtml(payload.js_runtime) + '</b>') : ''));
+  if(ck.configured){
+    lines.push('Cookies：<b>已配置 ' + (ck.count || 0) + ' 条</b>（' + escapeHtml((ck.domains || []).slice(0, 6).join(', ')) + '）');
+  }else{
+    lines.push('Cookies：<b>未配置</b>（遇「Sign in to confirm you\'re not a bot」时请粘贴 cookies.txt）');
+  }
+  const ep = payload.effective_proxy || '';
+  const src = String(payload.effective_proxy_source || '');
+  lines.push('当前海外代理：<b>' + (ep ? escapeHtml(ep) : '未配置 / 直连') + '</b>' +
+    (src === 'ytdlp_config' ? '（独立配置）' : (src.startsWith('tiktok:') ? '（复用 TikTok 代理）' : '')));
+  $('ytStatus').innerHTML = lines.join('<br>');
+
+  const dot = $('segDotYt');
+  if(dot) dot.classList.toggle('on', !!ck.configured);
+  const inp = $('ytProxy');
+  if(inp && document.activeElement !== inp) inp.value = payload.proxy || '';
+}
+async function loadYtdlpStatus(){
+  $('ytStatus').innerHTML = '正在读取配置…';
+  try{
+    const res = await fetch(API_BASE + '/api/ytdlp/config');
+    renderYtdlpStatus(await res.json());
+  }catch(e){
+    $('ytStatus').innerHTML = '读取配置失败：' + escapeHtml(e.message || String(e));
+  }
+}
+async function saveYtdlpCfg(){
+  const btn = $('btnYtSave');
+  btn.disabled = true;
+  const cookiesVal = $('ytCookies').value.trim();
+  const proxyVal = $('ytProxy').value.trim();
+  ytMsg('warn', '正在保存配置…');
+  try{
+    const body = { proxy: proxyVal };
+    if(cookiesVal) body.cookies = cookiesVal;
+    const res = await fetch(API_BASE + '/api/ytdlp/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const d = await res.json();
+    if(d.success){
+      renderYtdlpStatus(d);
+      ytMsg('ok', escapeHtml(d.warning || '已保存配置'));
+      if(cookiesVal) $('ytCookies').value = '';
+    }else{
+      ytMsg('err', escapeHtml(d.error || '保存失败'));
+    }
+  }catch(e){
+    ytMsg('err', '请求失败：' + escapeHtml(e.message || String(e)));
+  }finally{
+    btn.disabled = false;
+  }
+}
+async function clearYtdlpCfg(){
+  const btn = $('btnYtClear');
+  btn.disabled = true;
+  try{
+    const res = await fetch(API_BASE + '/api/ytdlp/config', { method: 'DELETE' });
+    const d = await res.json();
+    renderYtdlpStatus(d);
+    $('ytCookies').value = '';
+    $('ytProxy').value = '';
+    ytMsg('warn', escapeHtml(d.warning || '已清除'));
+  }catch(e){
+    ytMsg('err', '请求失败：' + escapeHtml(e.message || String(e)));
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+/* ---------------- 设置弹窗：四个面板切换 ---------------- */
 let cfgSeg = 'bili';
 function setCfgSeg(name){
-  cfgSeg = (name === 'tiktok' || name === 'download') ? name : 'bili';
+  cfgSeg = (name === 'tiktok' || name === 'download' || name === 'ytdlp') ? name : 'bili';
   document.querySelectorAll('#cfgSeg .seg').forEach(el => {
     el.classList.toggle('active', el.dataset.seg === cfgSeg);
   });
   $('paneBili').style.display = cfgSeg === 'bili' ? '' : 'none';
   $('paneTiktok').style.display = cfgSeg === 'tiktok' ? '' : 'none';
+  $('paneYtdlp').style.display = cfgSeg === 'ytdlp' ? '' : 'none';
   $('paneDownload').style.display = cfgSeg === 'download' ? '' : 'none';
   $('footBili').style.display = cfgSeg === 'bili' ? '' : 'none';
   $('footTt').style.display = cfgSeg === 'tiktok' ? '' : 'none';
+  $('footYtdlp').style.display = cfgSeg === 'ytdlp' ? '' : 'none';
   $('footDl').style.display = cfgSeg === 'download' ? '' : 'none';
 }
 
@@ -3321,10 +3860,12 @@ function openSettings(seg){
   setCfgSeg((typeof seg === 'string' && seg) ? seg : cfgSeg);
   cfgMsgHide();
   ttMsgHide();
+  ytMsgHide();
   dlMsgHide();
   $('btnCfgForce').style.display = 'none';
   loadCfgStatus();
   loadTtStatus();
+  loadYtdlpStatus();
   loadDownloadDir();
 }
 
@@ -3401,16 +3942,43 @@ async function clearCfg(){
 
 /* ---------------- 事件绑定 ---------------- */
 document.querySelectorAll('.tab').forEach(tab => {
-  tab.style.setProperty('--tab-color', PLATFORMS[tab.dataset.platform].color);
+  const key = tab.dataset && tab.dataset.platform;
+  if(!key || !PLATFORMS[key]) return;
+  tab.style.setProperty('--tab-color', PLATFORMS[key].color);
   tab.onclick = () => {
-    const name = tab.dataset.platform;
-    if(PLATFORMS[name].disabled){
-      setPlatform(name, {keepInput:true});
+    toggleMorePanel(false);
+    if(PLATFORMS[key].disabled){
+      setPlatform(key, {keepInput:true});
       return;
     }
-    setPlatform(name);
+    setPlatform(key);
     input.focus();
   };
+});
+
+// 折叠式「更多平台」抽屉开关与选项点击
+const _moreBtn = $('btnMorePlatforms');
+if(_moreBtn){
+  _moreBtn.onclick = ev => {
+    if(ev && ev.stopPropagation) ev.stopPropagation();
+    toggleMorePanel();
+  };
+}
+document.querySelectorAll('.more-item').forEach(el => {
+  el.onclick = () => {
+    const key = el.dataset && el.dataset.platform;
+    if(!key || !PLATFORMS[key]) return;
+    setPlatform(key);
+    toggleMorePanel(false);
+    input.focus();
+  };
+});
+document.addEventListener('click', ev => {
+  const wrap = $('tabsWrap');
+  const panel = $('morePlatformsPanel');
+  if(panel && panel.classList.contains('open') && wrap && ev && ev.target && !wrap.contains(ev.target)){
+    toggleMorePanel(false);
+  }
 });
 
 // 粘贴/输入时自动识别平台并联动横条
@@ -3463,6 +4031,9 @@ document.querySelectorAll('#cfgSeg .seg').forEach(el => {
 // TikTok 代理面板
 $('btnTtSave').onclick = saveTtCfg;
 $('btnTtClear').onclick = clearTtCfg;
+// YouTube / 海外平台配置面板
+$('btnYtSave').onclick = saveYtdlpCfg;
+$('btnYtClear').onclick = clearYtdlpCfg;
 // 下载目录面板与快捷工具条
 $('btnPickDir').onclick = () => pickDownloadDir(false);
 $('btnOpenDir').onclick = () => openDownloadDir(false);
@@ -3482,7 +4053,10 @@ document.addEventListener('click', ev => {
 // 点遮罩空白处关闭；Esc 也关（弹窗里没有表单提交，不会有副作用）
 $('settingsModal').addEventListener('click', e => { if(e.target === $('settingsModal')) closeSettings(); });
 document.addEventListener('keydown', e => {
-  if(e.key === 'Escape' && $('settingsModal').classList.contains('show')) closeSettings();
+  if(e.key === 'Escape'){
+    if($('settingsModal').classList.contains('show')) closeSettings();
+    else toggleMorePanel(false);
+  }
 });
 
 setPlatform('douyin');

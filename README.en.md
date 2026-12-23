@@ -33,7 +33,7 @@ The UI is a web page, but the **server runs on your own machine** (`127.0.0.1`).
 > **Bilibili needs ffmpeg for a playable "finished" file** (bundled in the Windows build);
 > **Xiaohongshu requires the full link from Share → Copy Link in the app.**
 
-> 🔧 **1.0.15 Update**: Added **custom download directory** selection (quick bar below the input box & *Settings → Download Directory* with native Windows folder picker, server-side direct saving, and progress tracking) and **creator homepage links** across all four platforms (open in new tab & one-click copy). Only the Windows EXE is updated in 1.0.15; the Android APK remains on `v1.0.14`.
+> 🔧 **1.0.16 Update**: Added **YouTube** and **all other KuKuTool platforms** (12 entries folded under the new *More Platforms ▾* drawer: YouTube, Instagram, Facebook, Twitter / X, Pinterest, Kuaishou, Weibo, Zhihu, Haokan, Baidu Tieba, Xigua Video, and 1,700+ universal sites via `yt-dlp`), exact hostname auto-detection on paste, `ffmpeg` DASH muxing & MP3 extraction (desktop), and *Settings → YouTube / Overseas* cookie & proxy config. Upgraded to **`yt-dlp 2026.12.12` + `yt-dlp-ejs 0.9.0`**, and updated both **Windows EXE** and **Android APK** (bringing 1.0.15 creator homepage links to Android too).
 
 ## 🎬 What it looks like
 
@@ -129,8 +129,8 @@ Grab a build from the [**Releases**](../../releases/latest) page. Both bundles *
 
 | | |
 | --- | --- |
-| File | `multipldl-1.0.15-win64.zip` (≈ 73.5 MB, ≈ 167 MB unpacked) |
-| Dependencies | **None** — Python 3.13 and ffmpeg are bundled |
+| File | `multipldl-1.0.16-win64.zip` (≈ 74 MB, ≈ 167 MB unpacked) |
+| Dependencies | **None** — Python 3.13, `yt-dlp 2026.12.12`, `yt-dlp-ejs`, and ffmpeg are bundled |
 
 1. **Extract the whole folder** (⚠️ do *not* drag the `.exe` out on its own — `_internal/` is part of it)
 2. Double-click `多平台无水印下载站.exe`
@@ -142,7 +142,7 @@ Grab a build from the [**Releases**](../../releases/latest) page. Both bundles *
 
 | | |
 | --- | --- |
-| File | `multipldl-1.0.14-arm64-v8a-debug.apk` (23.9 MB, in [`v1.0.14`](../../releases/tag/v1.0.14); APK unchanged in 1.0.15) |
+| File | `multipldl-1.0.16-arm64-v8a-debug.apk` (includes `yt-dlp 2026.12.12` & extended platforms) |
 | ABI | `arm64-v8a` (virtually every phone since 2017) |
 | Signing | **debug-signed** — you must allow installs from unknown sources; no release signing yet |
 

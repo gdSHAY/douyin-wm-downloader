@@ -51,6 +51,7 @@ import dash_muxer
 import disk_saver
 import douyin_parser
 import douyin_user
+import multi_parser
 import runtime_paths
 import tiktok_parser
 import xhs_parser
@@ -58,6 +59,7 @@ from bili_parser import BiliError
 from bili_parser import parse as bili_parse
 from douyin_parser import ParseError, parse as douyin_parse
 from douyin_user import UserError as DouyinUserError
+from multi_parser import MultiParseError
 from tiktok_parser import TikTokError
 from tiktok_parser import parse as tiktok_parse
 from xhs_parser import XHSError
@@ -124,6 +126,8 @@ ALLOWED_HOST_SUFFIXES = (
     "xhscdn.com",
     "xiaohongshu.com",
     "xhs.cn",
+    # —— YouTube / KuKuTool 扩展平台 ——
+    *multi_parser.EXTRA_ALLOWED_HOST_SUFFIXES,
 )
 
 # 移动端 UA + Referer，用于通过抖音 CDN 的基础校验
@@ -163,21 +167,9 @@ XHS_HEADERS = {
     "Accept": "*/*",
 }
 
-# 平台识别规则：顺序即优先级（BV 号可能出现在任意文本里，故 B站 放最前）
-PLATFORM_PATTERNS: Tuple[Tuple[str, re.Pattern], ...] = (
-    ("bilibili", re.compile(r"(bilibili\.com|b23\.tv|acg\.tv|BV[0-9A-Za-z]{10})", re.I)),
-    ("xiaohongshu", re.compile(r"(xiaohongshu\.com|xhslink\.(?:com|cn))", re.I)),
-    ("tiktok", re.compile(r"(tiktok\.com|tiktokv\.com)", re.I)),
-    ("douyin", re.compile(r"(douyin\.com|iesdouyin\.com)", re.I)),
-)
-
-
 def detect_platform(text: str) -> str:
-    """按链接/文本识别所属平台；识别不出返回空串。"""
-    for name, pattern in PLATFORM_PATTERNS:
-        if pattern.search(text or ""):
-            return name
-    return ""
+    """按链接/文本精准识别所属平台（委托 multi_parser 统一规则，避免短域名误判）。"""
+    return multi_parser.detect_platform(text)
 
 
 def find_ffmpeg() -> Optional[str]:
@@ -247,7 +239,7 @@ def pick_port(preferred: int, tries: int = 20) -> int:
         f"可设环境变量 DOUYIN_DL_PORT 指定其它端口后重试。"
     )
 
-app = FastAPI(title="多平台无水印下载 · 抖音/B站/TikTok/小红书", docs_url="/docs")
+app = FastAPI(title="多平台无水印下载 · 抖音/B站/TikTok/小红书/YouTube/更多平台", docs_url="/docs")
 
 # 页面可能从其它本地端口（如编辑器预览服务）打开，此时属于跨源请求。
 # 仅放行本机来源，兼顾可用性与安全：外部站点仍无法调用本服务。
@@ -298,6 +290,13 @@ class TikTokConfigRequest(BaseModel):
     """
 
     proxy: str = ""
+
+
+class YtdlpConfigRequest(BaseModel):
+    """YouTube / 海外通用平台配置（cookies 为 Netscape cookies.txt 全文，proxy 留空复用 TikTok 代理）。"""
+
+    cookies: Optional[str] = None
+    proxy: Optional[str] = None
 
 
 class DownloadDirRequest(BaseModel):
@@ -482,7 +481,7 @@ def _platform_of(url: str, platform: str = "") -> str:
     ):
         if any(host == s or host.endswith("." + s) for s in suffixes):
             return name
-    return ""
+    return multi_parser.cdn_platform_of_url(url)
 
 
 def _headers_for(url: str, platform: str = "") -> Dict[str, str]:
@@ -499,6 +498,8 @@ def _headers_for(url: str, platform: str = "") -> Dict[str, str]:
         return dict(BILI_HEADERS)
     if kind == "xiaohongshu":
         return dict(XHS_HEADERS)
+    if kind in multi_parser.PLATFORM_LABELS:
+        return multi_parser.headers_for(kind)
     return dict(CDN_HEADERS)
 
 
@@ -517,20 +518,33 @@ _TUNNEL.trust_env = False
 
 
 def _proxy_plan(url: str, platform: str = ""):
-    """返回 `(session, proxies, 出口说明)`：TikTok 走用户配置的代理，其余一律直连。
+    """返回 `(session, proxies, 出口说明)`：海外平台走代理，国内平台一律直连。
 
     `proxies` 恒为 dict（非 None）—— 空字典表示「不挂代理」，配合上面的
     `trust_env=False` 才是真正的直连；返回 None 会让 requests 回退去读环境变量。
     """
-    if _platform_of(url, platform) != "tiktok":
-        return _DIRECT, {}, "直连"
-    try:
-        proxy, _source = tiktok_parser.current_proxy()
-    except Exception:
-        proxy = ""
-    if not proxy:
-        return _DIRECT, {}, "直连（没有探测到可用的 TikTok 代理）"
-    return _TUNNEL, {"http": proxy, "https": proxy}, "经代理 %s" % proxy
+    kind = _platform_of(url, platform)
+    if kind == "tiktok":
+        try:
+            proxy, _source = tiktok_parser.current_proxy()
+        except Exception:
+            proxy = ""
+        if not proxy:
+            return _DIRECT, {}, "直连（没有探测到可用的 TikTok 代理）"
+        return _TUNNEL, {"http": proxy, "https": proxy}, "经代理 %s" % proxy
+
+    if kind in multi_parser.OVERSEAS_PLATFORMS or (
+        kind == "other" and multi_parser.host_used_proxy(url)
+    ):
+        try:
+            proxy, _source = multi_parser.resolve_proxy(kind)
+        except Exception:
+            proxy = ""
+        if proxy:
+            return _TUNNEL, {"http": proxy, "https": proxy}, "经代理 %s" % proxy
+        return _DIRECT, {}, "直连（未配置代理）"
+
+    return _DIRECT, {}, "直连"
 
 
 def _proxies_for(url: str, platform: str = "") -> Dict[str, str]:
@@ -716,6 +730,8 @@ def api_parse(req: ParseRequest):
         result = _parse_xiaohongshu(text)
     elif platform == "douyin":
         result = _parse_douyin(text)
+    elif platform in multi_parser.EXTENDED_PLATFORMS:
+        result = _parse_multi(text, platform)
     # 裸数字 id 无法可靠区分平台（TikTok/Douyin 都是纯数字），只能提示用户显式选平台
     elif re.fullmatch(r"\d{15,25}", text):
         result = _error(
@@ -724,7 +740,9 @@ def api_parse(req: ParseRequest):
             platform,
         )
     else:
-        result = _error("没识别出链接所属平台，目前支持抖音、B站、TikTok 与 小红书 链接")
+        result = _error(
+            "没识别出链接所属平台，请粘贴完整 http/https 链接（支持抖音、B站、TikTok、小红书、YouTube、快手、微博等）"
+        )
 
     # 解析产出的直链主机当场登记，供取流层放行（见 _MEDIA_HOSTS 的说明）。
     # 放在这个唯一入口而不是各 parser 里：一条链路一个登记点，任何平台都不会漏。
@@ -809,6 +827,29 @@ def _parse_xiaohongshu(text: str):
     if data.get("cover"):
         data["cover_proxy"] = "/api/proxy?url=" + quote(data["cover"], safe="")
     return {"success": True, "platform": "xiaohongshu", "data": data}
+
+
+def _parse_multi(text: str, platform: str):
+    """YouTube / KuKuTool 全部其他平台 / 通用 yt-dlp 平台统一解析入口。"""
+    ffmpeg = find_ffmpeg()
+    try:
+        data = multi_parser.parse(text, platform=platform, ffmpeg_path=ffmpeg)
+    except MultiParseError as exc:
+        return _error(str(exc), platform)
+    except Exception as exc:
+        return _error(f"解析异常：{type(exc).__name__}: {exc}", platform)
+
+    if not data.get("qualities") and not data.get("images"):
+        return _error(data.get("hint") or "未获取到可下载的视频或图片地址", platform)
+
+    real_plat = data.get("platform") or platform
+    if data.get("cover"):
+        data["cover_proxy"] = (
+            "/api/proxy?url=" + quote(data["cover"], safe="")
+            + "&platform=" + quote(real_plat, safe="")
+        )
+    data.setdefault("ffmpeg", {"available": bool(ffmpeg), "path": ffmpeg or ""})
+    return {"success": True, "platform": real_plat, "data": data}
 
 
 # ---------------------------------------------------------------- 用户主页 / 关注列表
@@ -2448,6 +2489,127 @@ def api_tiktok_config_clear():
     return payload
 
 
+# ---------- YouTube / 海外通用平台（yt-dlp）下载、音频提取与配置 ----------
+
+
+@app.get("/api/ytdlp/download")
+def api_ytdlp_download(
+    url: str = Query(..., description="原始作品页面 URL"),
+    platform: str = Query("other", description="平台标识"),
+    format_id: str = Query("", description="yt-dlp 视频 format_id"),
+    audio_id: str = Query("", description="yt-dlp 音频 format_id"),
+    has_audio: int = Query(0, description="1=该视频流已含音轨，0=需合流"),
+    name: str = Query("video", description="下载文件名（不含扩展名）"),
+):
+    """通过 yt-dlp（+ ffmpeg 无损合流）下载 YouTube 及其他平台视频。"""
+    ffmpeg = find_ffmpeg()
+    try:
+        workdir, out_path, media_type = multi_parser.download_with_ytdlp(
+            page_url=url,
+            platform=platform,
+            format_id=format_id,
+            audio_id=audio_id,
+            has_audio=bool(has_audio),
+            audio_only=False,
+            ffmpeg_path=ffmpeg,
+        )
+    except MultiParseError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"下载失败：{type(exc).__name__}: {exc}")
+
+    ext = os.path.splitext(out_path)[1].lower() or ".mp4"
+    return FileResponse(
+        out_path,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": _content_disposition(_with_ext(name, ext)),
+            "Cache-Control": "no-cache",
+        },
+        background=BackgroundTask(shutil.rmtree, workdir, True),
+    )
+
+
+@app.get("/api/ytdlp/audio")
+def api_ytdlp_audio(
+    url: str = Query(..., description="原始作品页面 URL"),
+    platform: str = Query("other", description="平台标识"),
+    name: str = Query("audio", description="下载文件名（不含扩展名）"),
+):
+    """通过 yt-dlp + ffmpeg 提取 MP3 音频。"""
+    ffmpeg = find_ffmpeg()
+    try:
+        workdir, out_path, media_type = multi_parser.download_with_ytdlp(
+            page_url=url,
+            platform=platform,
+            audio_only=True,
+            ffmpeg_path=ffmpeg,
+        )
+    except MultiParseError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"音频提取失败：{type(exc).__name__}: {exc}")
+
+    return FileResponse(
+        out_path,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": _content_disposition(_with_ext(name, ".mp3")),
+            "Cache-Control": "no-cache",
+        },
+        background=BackgroundTask(shutil.rmtree, workdir, True),
+    )
+
+
+@app.get("/api/ytdlp/config")
+def api_ytdlp_config_get():
+    """读取 YouTube / 海外通用平台配置摘要（绝不回传明文 Cookie）。"""
+    payload = multi_parser.config_status(ffmpeg_available=bool(find_ffmpeg()))
+    payload["success"] = True
+    return payload
+
+
+@app.post("/api/ytdlp/config")
+def api_ytdlp_config_save(req: YtdlpConfigRequest):
+    """保存 YouTube / 海外平台 Cookies（Netscape cookies.txt）与可选代理。"""
+    proxy_val = req.proxy
+    if proxy_val is not None:
+        norm = tiktok_parser._normalize_proxy(proxy_val)
+        if norm and not norm.lower().startswith(("http://", "https://", "socks")):
+            return _error("代理地址要以 http:// 或 socks5:// 开头，例如 http://127.0.0.1:7890", "youtube")
+        if norm.lower().startswith("socks") and not tiktok_parser._socks_supported():
+            return _error("当前环境未安装 PySocks，请改用 HTTP 代理端口（如 http://127.0.0.1:7890）", "youtube")
+        proxy_val = norm
+
+    cookies_val = req.cookies
+    warning = ""
+    if cookies_val is not None and cookies_val.strip():
+        summary = multi_parser.parse_cookies_summary(cookies_val)
+        if not summary["valid_netscape"]:
+            return _error(
+                "未识别到有效的 Netscape cookies.txt 行（需用 Tab 分隔至少 7 列）。"
+                "请用浏览器插件「Get cookies.txt LOCALLY」导出全文后粘贴。",
+                "youtube",
+            )
+        warning = f"已保存 {summary['count']} 条 Cookie（涵盖：{', '.join(summary['domains'][:6]) or '通用'}）"
+    else:
+        warning = "已保存配置"
+
+    multi_parser.write_config(cookies_text=cookies_val, proxy=proxy_val)
+    payload = multi_parser.config_status(ffmpeg_available=bool(find_ffmpeg()))
+    payload.update({"success": True, "saved": True, "warning": warning})
+    return payload
+
+
+@app.delete("/api/ytdlp/config")
+def api_ytdlp_config_clear():
+    """清空 YouTube / 海外平台保存的 Cookies 与代理覆写。"""
+    multi_parser.clear_config()
+    payload = multi_parser.config_status(ffmpeg_available=bool(find_ffmpeg()))
+    payload.update({"success": True, "cleared": True, "warning": "已清除保存的 Cookies 与独立代理配置"})
+    return payload
+
+
 def _safe_filename(name: str) -> str:
     name = re.sub(r'[\\/:*?"<>|\r\n\t]', "_", (name or "").strip())
     return (name[:80].strip(" .")) or "douyin"
@@ -2521,7 +2683,7 @@ def main():
 
     ffmpeg = find_ffmpeg()
     print("=" * 60)
-    print("  多平台无水印下载站（抖音 / B站 / TikTok / 小红书）")
+    print("  多平台无水印下载站（抖音 / B站 / TikTok / 小红书 / YouTube / 更多平台）")
     print(f"  访问地址：{url}")
     if ACTUAL_PORT != PORT:
         print(f"  注意：默认端口 {PORT} 被占用，已自动改用 {ACTUAL_PORT}")
