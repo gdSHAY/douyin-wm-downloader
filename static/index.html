@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>多平台无水印下载 · 抖音 / B站 / TikTok / 小红书 / YouTube / 更多平台</title>
+<title>多平台无水印下载 · 抖音 / B站 / TikTok / 小红书 / 微信 / YouTube / 更多平台</title>
 <style>
   :root{
     --bg:#f6f7f9;
@@ -497,20 +497,21 @@
   /* 设置弹窗内的分段切换（B站 账号 / TikTok 代理） */
   .cfg-seg{display:flex;gap:7px;padding:13px 18px 0}
   .cfg-seg .seg{
-    flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;
     background:var(--card);border:1px solid var(--line);border-radius:9px;
-    padding:9px 10px;font-size:13px;font-weight:600;color:var(--text-2);cursor:pointer;
-    transition:background .15s,color .15s,border-color .15s;
+    padding:8px 10px;font-size:12.5px;font-weight:600;color:var(--text-2);cursor:pointer;
+    white-space:nowrap;transition:background .15s,color .15s,border-color .15s;
   }
   .cfg-seg .seg:hover{background:#fafbfc;color:var(--text)}
   .cfg-seg .seg.active{background:#111;border-color:#111;color:#fff}
   .cfg-seg .seg .st{width:7px;height:7px;border-radius:50%;background:#c9ced6;display:block;flex:0 0 auto}
   .cfg-seg .seg .st.on{background:#22c55e}
   #ttProxy,#ytProxy{
-    min-height:0;font-size:13px;
+    width:100%;box-sizing:border-box;min-height:0;padding:10px 12px;
+    border:1px solid var(--line);border-radius:10px;font-size:13px;
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
   }
-  #ytCookies{
+  #ytCookies,#wxCookie{
     min-height:132px;font-size:12.5px;line-height:1.55;
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
   }
@@ -531,13 +532,13 @@
 <body>
 <div class="wrap">
 
-  <button class="btn-settings" id="btnSettings" title="B站 登录 Cookie / TikTok 代理 / YouTube 与海外 Cookie / 自定义下载目录">
+  <button class="btn-settings" id="btnSettings" title="B站 登录 Cookie / TikTok 代理 / 微信视频号 Cookie / YouTube 与海外 Cookie / 自定义下载目录">
     <span class="st"></span>设置
   </button>
 
   <header>
     <div class="logo"><span class="dot"></span>多平台无水印下载</div>
-    <div class="sub">粘贴任意平台链接自动识别 · 支持抖音 / B站 / TikTok / 小红书 / YouTube 及 KuKuTool 全平台</div>
+    <div class="sub">粘贴任意平台链接自动识别 · 支持抖音 / B站 / TikTok / 小红书 / 微信 / YouTube 及更多平台</div>
   </header>
 
   <div class="tabs-wrap" id="tabsWrap">
@@ -551,10 +552,21 @@
       </button>
     </div>
 
-    <div class="more-panel" id="morePlatformsPanel" role="region" aria-label="YouTube 与其他支持平台">
+    <div class="more-panel" id="morePlatformsPanel" role="region" aria-label="微信、YouTube 与其他支持平台">
       <div class="more-group">
         <div class="more-group-title">
-          <span>视频与海外社交（自动走代理 · 支持 Cookie）</span>
+          <span>微信生态（直连 · 公众号免配置）</span>
+          <span>原图 / 视频 / 语音 / 视频号</span>
+        </div>
+        <div class="more-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+          <button type="button" class="more-item" data-platform="wechat_mp" style="--mcolor:#07c160"><span class="mdot"></span><span class="mname">微信公众号</span><span class="mtag">视频/原图/语音</span></button>
+          <button type="button" class="more-item" data-platform="wechat_channels" style="--mcolor:#fa9d3b"><span class="mdot"></span><span class="mname">微信视频号</span><span class="mtag">视频/图集/原声</span></button>
+        </div>
+      </div>
+
+      <div class="more-group">
+        <div class="more-group-title">
+          <span>视频与海外社交（自动走代理 · YouTube 默认免登录）</span>
           <span>支持视频 / MP3 / 图文</span>
         </div>
         <div class="more-grid">
@@ -690,6 +702,7 @@
     <div class="cfg-seg" id="cfgSeg">
       <button class="seg active" data-seg="bili"><span class="st" id="segDotBili"></span>B站 账号</button>
       <button class="seg" data-seg="tiktok"><span class="st" id="segDotTt"></span>TikTok 代理</button>
+      <button class="seg" data-seg="wechat"><span class="st" id="segDotWx"></span>微信视频号</button>
       <button class="seg" data-seg="ytdlp"><span class="st" id="segDotYt"></span>YouTube / 海外</button>
       <button class="seg" data-seg="download"><span class="st" id="segDotDl"></span>下载目录</button>
     </div>
@@ -772,15 +785,45 @@
         </details>
       </div><!-- /paneTiktok -->
 
+      <div class="cfg-pane" id="paneWechat" style="display:none">
+        <div class="cfg-status" id="wxStatus">正在读取配置…</div>
+
+        <label class="cfg-label" for="wxCookie">粘贴腾讯元宝 Cookie（供微信视频号解锁无水印视频 / 图集 / 原声）</label>
+        <textarea id="wxCookie" spellcheck="false" autocomplete="off"
+          placeholder="微信公众号（mp.weixin.qq.com）无需配置，直接粘贴链接即可解析。
+
+微信视频号（weixin.qq.com/sph/...）如需下载无水印视频/图集/原声：
+① 打开 yuanbao.tencent.com 并登录（建议使用闲置小号）
+② 复制含 hy_user 与 hy_token 的 Cookie，或用插件导出 cookies.txt 整段粘到这里"></textarea>
+
+        <div class="cfg-msg" id="wxMsg"></div>
+
+        <details class="cfg-help">
+          <summary>为什么微信视频号需要腾讯元宝 Cookie？（点开看 3 步）</summary>
+          <p style="margin:9px 0 0">
+            微信官方的匿名预览接口目前只返回视频号的<b>作者、文案、互动数与封面</b>，不返回视频流地址和图集列表。
+            本工具不接入任何第三方中转服务器，而是使用<b>你本人的腾讯元宝登录态</b>直接向官方接口换取临时播放凭证。
+          </p>
+          <ol>
+            <li>浏览器打开 <code>yuanbao.tencent.com</code> 并登录（建议使用闲置小号）。</li>
+            <li>按 <code>F12</code> → <b>Application</b> → <b>Cookies</b> → 找到 <code>hy_user</code> 与 <code>hy_token</code>，拼成 <code>hy_user=值; hy_token=值</code>；或直接用 <b>Get cookies.txt LOCALLY</b> 导出整份粘入。</li>
+            <li>粘贴到上方文本框 → 点「保存配置」即可（无需重启服务）。</li>
+          </ol>
+          <p style="margin:9px 0 0">
+            🔒 Cookie 仅保存在本机 <code>wechat_config.json</code>（已加入 <code>.gitignore</code>），界面绝不回显明文，也不会外传。
+          </p>
+        </details>
+      </div><!-- /paneWechat -->
+
       <div class="cfg-pane" id="paneYtdlp" style="display:none">
         <div class="cfg-status" id="ytStatus">正在读取配置…</div>
 
         <label class="cfg-label" for="ytCookies">粘贴 Cookies（Netscape cookies.txt 全文，可选）</label>
         <textarea id="ytCookies" spellcheck="false" autocomplete="off"
-          placeholder="当 YouTube / Instagram / X / Facebook 提示需要登录验证（如「Sign in to confirm you're not a bot」）时：
+          placeholder="YouTube 默认已内置 yt-dlp 免登录通道（最高 1080P MP4 + MP3，无需登录即可下载）。
 
-用浏览器插件「Get cookies.txt LOCALLY」导出对应网站的 cookies.txt，整段粘贴到这里。
-留空不影响无需登录的公开链接。"></textarea>
+仅在需要下载 2K/4K、年龄限制、会员内容，或 Instagram / X / Facebook 提示需登录时：
+用浏览器插件「Get cookies.txt LOCALLY」导出 cookies.txt 整段粘贴到这里。"></textarea>
 
         <label class="cfg-label" for="ytProxy">独立代理地址（可选，留空自动复用 TikTok 代理设置）</label>
         <input id="ytProxy" type="text" spellcheck="false" autocomplete="off"
@@ -791,9 +834,9 @@
         <details class="cfg-help">
           <summary>什么时候需要给 YouTube / 海外平台填 Cookie？（点开看）</summary>
           <p style="margin:9px 0 0">
-            大部分代理出口 IP 会被 YouTube 要求登录验证（<code>Sign in to confirm you're not a bot</code>），
-            Instagram / Facebook / X 的部分内容也需要登录态。这是平台风控，本工具不绕过验证，
-            而是使用<b>你自己导出的 Cookies</b> 以正常登录态解析下载。
+            <b>YouTube 默认免登录可用</b>：当出口 IP 触发 <code>Sign in to confirm you're not a bot</code> 时，
+            后端会自动切换 <code>yt-dlp</code> 免登录通道（<code>web_embedded</code>），可直接解析下载最高 <b>1080P MP4（含音频）</b> 或提取 <b>MP3</b>。
+            仅在需要 <b>2K / 4K / 会员 / 年龄限制视频</b>，或 Instagram / Facebook / X 要求登录时，才需要粘贴导出的 Cookies。
           </p>
           <ol>
             <li>在已登录 YouTube 的浏览器里安装插件 <b>Get cookies.txt LOCALLY</b>。</li>
@@ -844,6 +887,10 @@
       <div class="foot-group" id="footTt" style="display:none">
         <button class="btn-primary" id="btnTtSave">保存并检测</button>
         <button class="btn-ghost" id="btnTtClear">清除代理</button>
+      </div>
+      <div class="foot-group" id="footWechat" style="display:none">
+        <button class="btn-primary" id="btnWxSave">保存配置</button>
+        <button class="btn-ghost" id="btnWxClear">清除已保存</button>
       </div>
       <div class="foot-group" id="footYtdlp" style="display:none">
         <button class="btn-primary" id="btnYtSave">保存配置</button>
@@ -927,11 +974,27 @@ const PLATFORMS = {
     demoHint: '小红书没有通用示例链接：每条笔记的 xsec_token 都是独有的、且会过期，所以必须用你自己刚复制的那条链接。请在 App 里打开笔记 → 右上角「分享」→「复制链接」。',
     empty: '请先粘贴小红书分享链接'
   },
+  wechat_mp: {
+    name: '微信公众号', folded: true, overseas: false,
+    color: '#07c160', grad: 'linear-gradient(135deg,#2dd47a,#07c160)',
+    placeholder: '粘贴微信公众号文章 / 视频动态 / 音频页链接\n例如：https://mp.weixin.qq.com/s/xxxxxx',
+    hint: '免配置直连解析。支持提取正文全部无损原图（自动升级 /0）、内嵌单/多段视频（最高清 MP4）、封面与内嵌语音音频（MP3）。',
+    demo: '', demoHint: '请从微信或浏览器复制任意 mp.weixin.qq.com 文章或视频链接粘贴进来。',
+    empty: '请先粘贴微信公众号链接'
+  },
+  wechat_channels: {
+    name: '微信视频号', folded: true, overseas: false,
+    color: '#fa9d3b', grad: 'linear-gradient(135deg,#ffb866,#fa9d3b)',
+    placeholder: '在微信视频号点「分享」→「复制链接」，粘贴到这里\n例如：https://weixin.qq.com/sph/xxxxxx',
+    hint: '免配置可直接获取作者、文案、互动数与封面；如需下载无水印 MP4 视频、图集原图与背景原声，请在右上角「⚙ 设置 → 微信视频号」填写腾讯元宝 Cookie（hy_user + hy_token，建议小号）。',
+    demo: '', demoHint: '请在微信视频号内点击分享 → 复制链接后粘贴进来。',
+    empty: '请先粘贴微信视频号分享链接'
+  },
   youtube: {
     name: 'YouTube', folded: true, overseas: true,
     color: '#ff0033', grad: 'linear-gradient(135deg,#ff4d6a,#ff0033)',
     placeholder: '粘贴 YouTube 视频 / Shorts 链接\n例如：https://www.youtube.com/watch?v=WJvo6fZf1gA  或  https://youtu.be/xxxxx',
-    hint: '支持 youtube.com / youtu.be / Shorts。高清档位（1080P/2K/4K）自动通过 ffmpeg 合流 MP4，并支持一键提取 MP3 音频。若代理节点触发「Sign in to confirm you\'re not a bot」，请在右上角「⚙ 设置 → YouTube / 海外」粘贴导出的 cookies.txt 或切换代理节点。',
+    hint: '支持 youtube.com / youtu.be / Shorts。已内置 yt-dlp 免登录通道（遇风控自动切换 web_embedded，无需登录即可下载最高 1080P MP4 与 MP3 音频）；如需 2K/4K 可在「⚙ 设置 → YouTube / 海外」补充 cookies.txt。',
     demo: 'https://www.youtube.com/watch?v=WJvo6fZf1gA',
     empty: '请先粘贴 YouTube 视频链接'
   },
@@ -1031,6 +1094,8 @@ const PLATFORM_HOST_RULES = [
   ['xiaohongshu', ['xiaohongshu.com', 'xhslink.com', 'xhslink.cn']],
   ['tiktok', ['tiktok.com', 'tiktokv.com', 'tiktokv.us']],
   ['douyin', ['douyin.com', 'iesdouyin.com']],
+  ['wechat_mp', ['mp.weixin.qq.com']],
+  ['wechat_channels', ['channels.weixin.qq.com']],
   ['youtube', ['youtube.com', 'youtu.be', 'youtube-nocookie.com']],
   ['kuaishou', ['kuaishou.com', 'chenzhongtech.com', 'kuaishoupay.com', 'kwai.com', 'kwaixiaodian.com']],
   ['weibo', ['weibo.com', 'weibo.cn', 't.cn']],
@@ -1043,10 +1108,11 @@ const PLATFORM_HOST_RULES = [
   ['tieba', ['tieba.baidu.com']],
   ['xigua', ['ixigua.com']]
 ];
-const _URL_SCAN_RE = /https?:\/\/([^\s/:?#<>"'，。！？、；：）)】》”’]+)/gi;
-const _BARE_HOST_SCAN_RE = /(?:^|[\s"'(\[（【])((?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com|kuaishou\.com|chenzhongtech\.com|kuaishoupay\.com|kwai\.com|kwaixiaodian\.com|weibo\.com|weibo\.cn|t\.cn|instagram\.com|instagr\.am|ig\.me|facebook\.com|fb\.watch|fb\.com|twitter\.com|x\.com|fxtwitter\.com|vxtwitter\.com|t\.co|pinterest\.[a-z]{2,3}(?:\.[a-z]{2})?|pin\.it|zhihu\.com|haokan\.baidu\.com|sv\.baidu\.com|tieba\.baidu\.com|ixigua\.com|bilibili\.com|b23\.tv|acg\.tv|xiaohongshu\.com|xhslink\.(?:com|cn)|tiktok\.com|tiktokv\.com|douyin\.com|iesdouyin\.com))(?=[/?#\s"'，。！？、；：）)】》”’]|$)/gi;
-function _matchHost(host){
+const _URL_SCAN_RE = /https?:\/\/([^\s/:?#<>"'，。！？、；：）)】》”’]+)([^\s<>"'，。！？、；：）)】》”’]*)/gi;
+const _BARE_HOST_SCAN_RE = /(?:^|[\s"'(\[（【])((?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com|mp\.weixin\.qq\.com|channels\.weixin\.qq\.com|weixin\.qq\.com\/sph\/|kuaishou\.com|chenzhongtech\.com|kuaishoupay\.com|kwai\.com|kwaixiaodian\.com|weibo\.com|weibo\.cn|t\.cn|instagram\.com|instagr\.am|ig\.me|facebook\.com|fb\.watch|fb\.com|twitter\.com|x\.com|fxtwitter\.com|vxtwitter\.com|t\.co|pinterest\.[a-z]{2,3}(?:\.[a-z]{2})?|pin\.it|zhihu\.com|haokan\.baidu\.com|sv\.baidu\.com|tieba\.baidu\.com|ixigua\.com|bilibili\.com|b23\.tv|acg\.tv|xiaohongshu\.com|xhslink\.(?:com|cn)|tiktok\.com|tiktokv\.com|douyin\.com|iesdouyin\.com))(?=[/?#\s"'，。！？、；：）)】》”’]|$)/gi;
+function _matchHost(host, path){
   const h = String(host || '').toLowerCase().replace(/\.$/, '');
+  const p = String(path || '').toLowerCase();
   if(!h) return '';
   if(/^(?:[a-z0-9-]+\.)*pinterest\.(?:com|[a-z]{2}|[a-z]{2}\.[a-z]{2}|co\.[a-z]{2})$/.test(h)) return 'pinterest';
   for(const rule of PLATFORM_HOST_RULES){
@@ -1054,6 +1120,7 @@ function _matchHost(host){
       if(h === suf || h.endsWith('.' + suf)) return rule[0];
     }
   }
+  if((h === 'weixin.qq.com' || h.endsWith('.weixin.qq.com')) && (p === '/sph' || p.startsWith('/sph/'))) return 'wechat_channels';
   return '';
 }
 function detectPlatform(text){
@@ -1063,13 +1130,17 @@ function detectPlatform(text){
   let m;
   _URL_SCAN_RE.lastIndex = 0;
   while((m = _URL_SCAN_RE.exec(t)) !== null){
-    const hit = _matchHost(m[1]);
+    const hit = _matchHost(m[1], m[2]);
     if(hit) return hit;
   }
   _BARE_HOST_SCAN_RE.lastIndex = 0;
   while((m = _BARE_HOST_SCAN_RE.exec(t)) !== null){
-    const hit = _matchHost(m[1]);
+    const tok = String(m[1] || '').toLowerCase();
+    const hit = _matchHost(tok, '');
     if(hit) return hit;
+  }
+  if(/(?:^|[\s"'(\[（【])(?:[a-z0-9-]+\.)*weixin\.qq\.com\/sph(?:[/?#]|$)/i.test(t)){
+    return 'wechat_channels';
   }
   _URL_SCAN_RE.lastIndex = 0;
   while((m = _URL_SCAN_RE.exec(t)) !== null){
@@ -1246,6 +1317,7 @@ function isSaveLink(href){
   if(path.indexOf('/api/') !== 0) return false;
   if(path === '/api/download/dir' || path.indexOf('/api/download/dir/') === 0) return false;
   if(path === '/api/ytdlp/config' || path.indexOf('/api/ytdlp/config?') === 0) return false;
+  if(path === '/api/wechat/config' || path.indexOf('/api/wechat/config?') === 0) return false;
   return path !== '/api/save' && path.indexOf('/api/save?') !== 0 && path.indexOf('/api/save/') !== 0;
 }
 
@@ -2414,22 +2486,26 @@ function genericVideoHref(d, q){
   const plat = d.platform || 'other';
   if(d.engine === 'ytdlp'){
     const audioId = (d.best_audio && d.best_audio.format_id) || '';
+    const cli = d.ytdlp_client || '';
     return API_BASE + '/api/ytdlp/download' +
       '?url=' + encodeURIComponent(d.source_url || d.url || '') +
       '&platform=' + encodeURIComponent(plat) +
       '&format_id=' + encodeURIComponent(q.format_id || '') +
       '&audio_id=' + encodeURIComponent(audioId) +
       '&has_audio=' + (q.has_audio ? '1' : '0') +
-      '&name=' + encodeURIComponent(d.filename || 'video');
+      '&name=' + encodeURIComponent(d.filename || 'video') +
+      (cli ? ('&client=' + encodeURIComponent(cli)) : '');
   }
   return dl(q.url, (d.filename || 'video') + '.mp4');
 }
 
 function genericAudioHref(d){
+  const cli = d.ytdlp_client || '';
   return API_BASE + '/api/ytdlp/audio' +
     '?url=' + encodeURIComponent(d.source_url || d.url || '') +
     '&platform=' + encodeURIComponent(d.platform || 'other') +
-    '&name=' + encodeURIComponent(d.filename || 'audio');
+    '&name=' + encodeURIComponent(d.filename || 'audio') +
+    (cli ? ('&client=' + encodeURIComponent(cli)) : '');
 }
 
 function renderGenericActions(d){
@@ -2441,14 +2517,32 @@ function renderGenericActions(d){
       : ('⬇ 下载无水印视频（' + escapeHtml(q.label || 'MP4') + '）');
     acts.push('<a class="btn-dl" id="aGenDl" href="' + genericVideoHref(d, q) + '">' + label + '</a>');
   }
+  if(d.video_items && d.video_items.length > 1){
+    d.video_items.forEach((v, idx) => {
+      if(idx === 0) return;
+      acts.push('<a class="btn-dl sec" href="' + dl(v.url, (d.filename || 'video') + '_视频' + (idx + 1) + '.mp4') + '">' +
+        '⬇ 视频 ' + (idx + 1) + (v.label ? ('（' + escapeHtml(v.label) + '）') : '') + '</a>');
+    });
+  }
   if(d.engine === 'ytdlp' && d.ffmpeg && d.ffmpeg.available){
     acts.push('<a class="btn-dl sec" href="' + genericAudioHref(d) + '">提取音频 MP3</a>');
+  }
+  if(d.audio_items && d.audio_items.length){
+    d.audio_items.forEach((au, idx) => {
+      const ext = au.ext || 'mp3';
+      const label = d.audio_items.length > 1
+        ? ('⬇ 下载音频 ' + (idx + 1) + (au.title ? ('：' + escapeHtml(au.title)) : ''))
+        : ('⬇ 下载' + escapeHtml(au.title || '音频') + '（' + ext.toUpperCase() + '）');
+      acts.push('<a class="btn-dl sec" href="' + dl(au.url, (d.filename || 'audio') + (d.audio_items.length > 1 ? ('_' + (idx + 1)) : '') + '.' + ext) + '">' + label + '</a>');
+    });
   }
   if(d.cover){
     acts.push('<a class="btn-dl sec" href="' + dl(d.cover, (d.filename || 'cover') + '_封面.jpg') + '">下载封面</a>');
   }
   if(q && q.url){
     acts.push('<button class="btn-dl gray" id="btnGenCopy" style="border:none">复制直链</button>');
+  }else if(d.audio_items && d.audio_items.length){
+    acts.push('<button class="btn-dl gray" id="btnGenCopy" style="border:none">复制音频链接</button>');
   }else if(d.images && d.images.length){
     acts.push('<button class="btn-dl gray" id="btnGenCopy" style="border:none">复制图片链接</button>');
   }
@@ -2456,7 +2550,7 @@ function renderGenericActions(d){
 
   const copyBtn = $('btnGenCopy');
   if(copyBtn){
-    copyBtn.onclick = () => copyText((q && q.url) || (d.images && d.images[0]) || d.cover || '', copyBtn);
+    copyBtn.onclick = () => copyText((q && q.url) || (d.audio_items && d.audio_items[0] && d.audio_items[0].url) || (d.images && d.images[0]) || d.cover || '', copyBtn);
   }
 }
 
@@ -2485,6 +2579,12 @@ function renderGenericQuality(d){
       '<span class="' + ((d.proxy && d.proxy.configured) ? 'tag-hd' : 'tag-fallback') + '">' + escapeHtml(pTxt) + '</span>' +
       '<button class="btn-mini" id="btnGenYtCfg" style="border:none">Cookie / 代理设置 →</button></div>';
   }
+  if(d.platform === 'wechat_channels'){
+    const needCk = !!d.needs_yuanbao_cookie;
+    html += '<div class="quality"><label>通道</label>' +
+      '<span class="' + (needCk ? 'tag-fallback' : 'tag-hd') + '">' + (needCk ? '匿名模式（仅元数据/封面）' : '元宝 Cookie 已生效') + '</span>' +
+      '<button class="btn-mini" id="btnGenWxCfg" style="border:none">元宝 Cookie 设置 →</button></div>';
+  }
   if(d.hint){
     html += '<div class="notice">' + escapeHtml(d.hint) + '</div>';
   }
@@ -2499,6 +2599,8 @@ function renderGenericQuality(d){
   }
   const cfgBtn = $('btnGenYtCfg');
   if(cfgBtn) cfgBtn.onclick = () => openSettings('ytdlp');
+  const wxBtn = $('btnGenWxCfg');
+  if(wxBtn) wxBtn.onclick = () => openSettings('wechat');
 }
 
 function renderGeneric(d){
@@ -2532,7 +2634,7 @@ function renderGeneric(d){
 
   $('title').innerHTML = escapeHtml(d.title || pLabel) +
     '<span class="badge plat ext" style="--pcolor:' + escapeHtml(pconf.color || '#1b1d21') + '">' +
-    escapeHtml(pLabel) + (d.engine === 'ytdlp' ? ' · yt-dlp' : ' · 原生') + '</span>';
+    escapeHtml(pLabel) + (d.engine === 'ytdlp' ? (d.ytdlp_client === 'web_embedded' ? ' · yt-dlp 免登录' : ' · yt-dlp') : ' · 原生') + '</span>';
   $('title').title = d.title || '';
 
   const authorName = (d.author && (d.author.nickname || d.author.name)) || '';
@@ -2549,6 +2651,8 @@ function renderGeneric(d){
   if(d.stats && d.stats.digg) meta.push('点赞 <b>' + fmt(d.stats.digg) + '</b>');
   if(d.stats && d.stats.comment) meta.push('评论 <b>' + fmt(d.stats.comment) + '</b>');
   if(d.create_time) meta.push('发布于 <b>' + fmtTime(d.create_time) + '</b>');
+  if(d.video_items && d.video_items.length > 1) meta.push('视频 <b>' + d.video_items.length + ' 段</b>');
+  if(d.audio_items && d.audio_items.length) meta.push('音频 <b>' + d.audio_items.length + ' 段</b>');
   if(d.images && d.images.length) meta.push('图片 <b>' + d.images.length + ' 张</b>');
   $('meta').innerHTML = meta.join('　');
 
@@ -3771,7 +3875,7 @@ function renderYtdlpStatus(payload){
   if(ck.configured){
     lines.push('Cookies：<b>已配置 ' + (ck.count || 0) + ' 条</b>（' + escapeHtml((ck.domains || []).slice(0, 6).join(', ')) + '）');
   }else{
-    lines.push('Cookies：<b>未配置</b>（遇「Sign in to confirm you\'re not a bot」时请粘贴 cookies.txt）');
+    lines.push('Cookies：<b>未配置</b>（YouTube 默认走免登录通道，最高 1080P；2K/4K 可在此补充 cookies.txt）');
   }
   const ep = payload.effective_proxy || '';
   const src = String(payload.effective_proxy_source || '');
@@ -3838,19 +3942,99 @@ async function clearYtdlpCfg(){
   }
 }
 
-/* ---------------- 设置弹窗：四个面板切换 ---------------- */
+/* ---------------- 微信视频号（腾讯元宝 Cookie）配置面板 ---------------- */
+function wxMsg(kind, html){
+  const box = $('wxMsg');
+  if(!box) return;
+  box.className = 'cfg-msg show ' + kind;
+  box.innerHTML = html;
+}
+function wxMsgHide(){
+  const box = $('wxMsg');
+  if(box) box.className = 'cfg-msg';
+}
+function renderWechatStatus(payload){
+  const lines = [];
+  lines.push('微信公众号：<b>免配置直连可用</b>（支持原图 / 视频 / 语音）');
+  if(payload.configured){
+    lines.push('微信视频号：<b>已配置元宝 Cookie</b>（含 hy_user + hy_token，共 ' + ((payload.cookie_names || []).length) + ' 项）');
+  }else if(payload.has_raw){
+    lines.push('微信视频号：<b>Cookie 不完整</b>（缺少 ' + (!payload.has_hy_user ? 'hy_user' : 'hy_token') + '）');
+  }else{
+    lines.push('微信视频号：<b>未配置元宝 Cookie</b>（当前匿名模式仅返回作者、文案、互动数与封面）');
+  }
+  const box = $('wxStatus');
+  if(box) box.innerHTML = lines.join('<br>');
+  const dot = $('segDotWx');
+  if(dot) dot.classList.toggle('on', !!payload.configured);
+}
+async function loadWechatStatus(){
+  const box = $('wxStatus');
+  if(box) box.innerHTML = '正在读取配置…';
+  try{
+    const res = await fetch(API_BASE + '/api/wechat/config');
+    renderWechatStatus(await res.json());
+  }catch(e){
+    if(box) box.innerHTML = '读取配置失败：' + escapeHtml(e.message || String(e));
+  }
+}
+async function saveWechatCfg(){
+  const btn = $('btnWxSave');
+  const raw = ($('wxCookie') && $('wxCookie').value || '').trim();
+  if(!raw){ wxMsg('err', '请先粘贴腾讯元宝 Cookie（含 hy_user 与 hy_token）'); return; }
+  btn.disabled = true;
+  wxMsg('warn', '正在保存配置…');
+  try{
+    const res = await fetch(API_BASE + '/api/wechat/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cookie: raw })
+    });
+    const d = await res.json();
+    if(d.success){
+      renderWechatStatus(d);
+      wxMsg('ok', escapeHtml(d.warning || '已保存配置'));
+      $('wxCookie').value = '';
+    }else{
+      wxMsg('err', escapeHtml(d.error || '保存失败'));
+    }
+  }catch(e){
+    wxMsg('err', '请求失败：' + escapeHtml(e.message || String(e)));
+  }finally{
+    btn.disabled = false;
+  }
+}
+async function clearWechatCfg(){
+  const btn = $('btnWxClear');
+  btn.disabled = true;
+  try{
+    const res = await fetch(API_BASE + '/api/wechat/config', { method: 'DELETE' });
+    const d = await res.json();
+    renderWechatStatus(d);
+    if($('wxCookie')) $('wxCookie').value = '';
+    wxMsg('warn', escapeHtml(d.warning || '已清除'));
+  }catch(e){
+    wxMsg('err', '请求失败：' + escapeHtml(e.message || String(e)));
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+/* ---------------- 设置弹窗：五个面板切换 ---------------- */
 let cfgSeg = 'bili';
 function setCfgSeg(name){
-  cfgSeg = (name === 'tiktok' || name === 'download' || name === 'ytdlp') ? name : 'bili';
+  cfgSeg = (name === 'tiktok' || name === 'wechat' || name === 'download' || name === 'ytdlp') ? name : 'bili';
   document.querySelectorAll('#cfgSeg .seg').forEach(el => {
     el.classList.toggle('active', el.dataset.seg === cfgSeg);
   });
   $('paneBili').style.display = cfgSeg === 'bili' ? '' : 'none';
   $('paneTiktok').style.display = cfgSeg === 'tiktok' ? '' : 'none';
+  $('paneWechat').style.display = cfgSeg === 'wechat' ? '' : 'none';
   $('paneYtdlp').style.display = cfgSeg === 'ytdlp' ? '' : 'none';
   $('paneDownload').style.display = cfgSeg === 'download' ? '' : 'none';
   $('footBili').style.display = cfgSeg === 'bili' ? '' : 'none';
   $('footTt').style.display = cfgSeg === 'tiktok' ? '' : 'none';
+  $('footWechat').style.display = cfgSeg === 'wechat' ? '' : 'none';
   $('footYtdlp').style.display = cfgSeg === 'ytdlp' ? '' : 'none';
   $('footDl').style.display = cfgSeg === 'download' ? '' : 'none';
 }
@@ -3860,11 +4044,13 @@ function openSettings(seg){
   setCfgSeg((typeof seg === 'string' && seg) ? seg : cfgSeg);
   cfgMsgHide();
   ttMsgHide();
+  wxMsgHide();
   ytMsgHide();
   dlMsgHide();
   $('btnCfgForce').style.display = 'none';
   loadCfgStatus();
   loadTtStatus();
+  loadWechatStatus();
   loadYtdlpStatus();
   loadDownloadDir();
 }
@@ -4031,6 +4217,9 @@ document.querySelectorAll('#cfgSeg .seg').forEach(el => {
 // TikTok 代理面板
 $('btnTtSave').onclick = saveTtCfg;
 $('btnTtClear').onclick = clearTtCfg;
+// 微信视频号配置面板
+$('btnWxSave').onclick = saveWechatCfg;
+$('btnWxClear').onclick = clearWechatCfg;
 // YouTube / 海外平台配置面板
 $('btnYtSave').onclick = saveYtdlpCfg;
 $('btnYtClear').onclick = clearYtdlpCfg;

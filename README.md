@@ -33,7 +33,7 @@
 > **B站 要「能直接播放的成片」需要 ffmpeg**（Windows 版已内置）；
 > **小红书必须用 App 里「分享 → 复制链接」得到的完整链接**。
 
-> 🔧 **1.0.16 更新**：新增 **YouTube** 与 **KuKuTool 全部其他平台**（共 12 项入口，统一折叠在顶部「更多平台 ▾」抽屉内：YouTube、Instagram、Facebook、Twitter / X、Pinterest、快手、微博、知乎、好看视频、百度贴吧、西瓜视频、其他 1700+ 站点），支持**粘贴链接精确自动识别平台**、Windows 端 DASH 高清 `ffmpeg` 合流 MP4 与一键提取 MP3、`⚙ 设置 → YouTube / 海外` Cookies 与代理配置；同步升级 **`yt-dlp 2026.12.12` + `yt-dlp-ejs 0.9.0`** 并更新 **Windows EXE** 与 **Android APK**（APK 补齐 1.0.15 作者主页链接能力）。
+> 🔧 **1.0.17 更新**：① **新增微信生态解析**（折叠在「更多平台 ▾ → 微信生态」）：**微信公众号**（`mp.weixin.qq.com`）免配置直连提取无损原图（自动升级 `/0`）、单/多段最高清视频与内嵌语音；**微信视频号**（`weixin.qq.com/sph/...`）双轨支持匿名元数据/封面与本人腾讯元宝 Cookie 解锁无水印视频/图集/原声（`⚙ 设置 → 微信视频号`）。② **修复 YouTube `yt-dlp` 免登录下载**：出口 IP 触发 `Sign in to confirm you're not a bot` 时自动切换 `web_embedded` 免登录通道（最高 1080P MP4 含原声音轨 + MP3 提取），仅 2K/4K 或受限视频需补 `cookies.txt`。同步更新 **Windows EXE** 与 **Android APK**。
 
 ## 🎬 它长什么样
 
@@ -127,7 +127,7 @@ B站 显示 `UID`，不会混在一起分不清。
 
 | | |
 | --- | --- |
-| 文件 | `multipldl-1.0.16-win64.zip`（≈ 74 MB，解压后 ≈ 167 MB） |
+| 文件 | `multipldl-1.0.17-win64.zip`（≈ 74 MB，解压后 ≈ 167 MB） |
 | 依赖 | **零** —— Python 3.13、`yt-dlp 2026.12.12`、`yt-dlp-ejs` 与 ffmpeg 都已打包在内 |
 
 1. 下载后**解压整个文件夹**（⚠️ 不要只把 `.exe` 单独拖出来，`_internal/` 是它的一部分）
@@ -141,7 +141,7 @@ B站 显示 `UID`，不会混在一起分不清。
 
 | | |
 | --- | --- |
-| 文件 | `multipldl-1.0.16-arm64-v8a-debug.apk`（含 `yt-dlp 2026.12.12` 与全部扩展平台） |
+| 文件 | `multipldl-1.0.17-arm64-v8a-debug.apk`（含微信生态、YouTube 免登录 `yt-dlp 2026.12.12` 与全部扩展平台） |
 | 架构 | `arm64-v8a`（2017 年之后绝大多数手机） |
 | 签名 | **debug 签名**，安装时需允许「未知来源」；未做 release 签名 |
 

@@ -63,8 +63,9 @@ URL_RE = re.compile(
 )
 BARE_HOST_RE = re.compile(
     r"(?<![A-Za-z0-9@._-])"
-    r"(?:(?:www|m|mobile|v|web|video|zhuanlan|haokan|sv|tieba|space)\.)?"
+    r"(?:(?:www|m|mobile|v|web|video|zhuanlan|haokan|sv|tieba|space|mp|channels)\.)?"
     r"(?:youtube\.com|youtu\.be|youtube-nocookie\.com|"
+    r"mp\.weixin\.qq\.com|channels\.weixin\.qq\.com|weixin\.qq\.com/sph/|"
     r"kuaishou\.com|chenzhongtech\.com|kuaishoupay\.com|kwai\.com|kwaixiaodian\.com|"
     r"weibo\.com|weibo\.cn|t\.cn|"
     r"instagram\.com|instagr\.am|ig\.me|"
@@ -78,6 +79,7 @@ BARE_HOST_RE = re.compile(
     re.I,
 )
 SAFE_FORMAT_ID_RE = re.compile(r"^[A-Za-z0-9_.+\-]{1,48}$")
+SAFE_YTDLP_CLIENTS = frozenset({"web_embedded"})
 _PINTEREST_HOST_RE = re.compile(
     r"^(?:[a-z0-9-]+\.)*pinterest\.(?:com|[a-z]{2}|[a-z]{2}\.[a-z]{2}|co\.[a-z]{2})$",
     re.I,
@@ -86,6 +88,8 @@ _PINTEREST_HOST_RE = re.compile(
 # 平台元信息（供服务端与提示文案复用）
 PLATFORM_LABELS: Dict[str, str] = {
     "youtube": "YouTube",
+    "wechat_mp": "微信公众号",
+    "wechat_channels": "微信视频号",
     "kuaishou": "快手",
     "weibo": "微博",
     "instagram": "Instagram",
@@ -101,10 +105,12 @@ PLATFORM_LABELS: Dict[str, str] = {
 
 EXTENDED_PLATFORMS = tuple(PLATFORM_LABELS.keys())
 OVERSEAS_PLATFORMS = frozenset({"youtube", "instagram", "facebook", "twitter", "pinterest"})
-DOMESTIC_PLATFORMS = frozenset({"kuaishou", "weibo", "zhihu", "haokan", "tieba", "xigua"})
+DOMESTIC_PLATFORMS = frozenset({"wechat_mp", "wechat_channels", "kuaishou", "weibo", "zhihu", "haokan", "tieba", "xigua"})
 
 PLATFORM_REFERERS: Dict[str, str] = {
     "youtube": "https://www.youtube.com/",
+    "wechat_mp": "https://mp.weixin.qq.com/",
+    "wechat_channels": "https://channels.weixin.qq.com/",
     "kuaishou": "https://www.kuaishou.com/",
     "weibo": "https://weibo.com/",
     "instagram": "https://www.instagram.com/",
@@ -122,6 +128,8 @@ PLATFORM_HOST_SUFFIXES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("xiaohongshu", ("xiaohongshu.com", "xhslink.com", "xhslink.cn")),
     ("tiktok", ("tiktok.com", "tiktokv.com", "tiktokv.us")),
     ("douyin", ("douyin.com", "iesdouyin.com")),
+    ("wechat_mp", ("mp.weixin.qq.com",)),
+    ("wechat_channels", ("channels.weixin.qq.com",)),
     ("youtube", ("youtube.com", "youtu.be", "youtube-nocookie.com")),
     ("kuaishou", ("kuaishou.com", "chenzhongtech.com", "kuaishoupay.com", "kwai.com", "kwaixiaodian.com")),
     ("weibo", ("weibo.com", "weibo.cn", "t.cn")),
@@ -139,6 +147,9 @@ PLATFORM_HOST_SUFFIXES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
 EXTRA_ALLOWED_HOST_SUFFIXES: Tuple[str, ...] = (
     # YouTube
     "googlevideo.com", "ytimg.com", "ggpht.com", "youtube.com", "youtu.be",
+    # 微信生态（公众号 / 视频号）
+    "mp.weixin.qq.com", "weixin.qq.com", "channels.weixin.qq.com",
+    "qpic.cn", "qlogo.cn", "res.wx.qq.com", "finder.video.qq.com", "music.tc.qq.com",
     # 快手
     "kuaishou.com", "yximgs.com", "kwimgs.com", "kwaicdn.com", "kuaishouzt.com",
     "kspkg.com", "chenzhongtech.com", "kwai.net",
@@ -160,6 +171,8 @@ EXTRA_ALLOWED_HOST_SUFFIXES: Tuple[str, ...] = (
 
 CDN_HOST_SUFFIXES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("youtube", ("googlevideo.com", "ytimg.com", "ggpht.com", "youtube.com")),
+    ("wechat_channels", ("finder.video.qq.com", "music.tc.qq.com", "channels.weixin.qq.com")),
+    ("wechat_mp", ("mpvideo.qpic.cn", "mmbiz.qpic.cn", "res.wx.qq.com", "qpic.cn", "qlogo.cn", "mp.weixin.qq.com")),
     ("kuaishou", ("yximgs.com", "kwimgs.com", "kwaicdn.com", "kuaishou.com", "kuaishouzt.com", "kwai.net")),
     ("weibo", ("sinaimg.cn", "weibocdn.com", "weibo.com", "weibo.cn", "miaopai.com")),
     ("instagram", ("cdninstagram.com", "instagram.com")),
@@ -199,8 +212,9 @@ def _host_matches(host: str, suffix: str) -> bool:
     return bool(h) and (h == s or h.endswith("." + s))
 
 
-def _match_host_platform(host: str) -> str:
+def _match_host_platform(host: str, path: str = "") -> str:
     h = (host or "").strip().lower().rstrip(".")
+    p = (path or "").strip().lower()
     if not h:
         return ""
     if _PINTEREST_HOST_RE.match(h):
@@ -208,6 +222,8 @@ def _match_host_platform(host: str) -> str:
     for plat, suffixes in PLATFORM_HOST_SUFFIXES:
         if any(_host_matches(h, s) for s in suffixes):
             return plat
+    if _host_matches(h, "weixin.qq.com") and (p == "/sph" or p.startswith("/sph/")):
+        return "wechat_channels"
     return ""
 
 
@@ -274,8 +290,8 @@ def detect_platform(text: str) -> str:
         return "bilibili"
 
     for m in URL_RE.finditer(raw):
-        host = (urlparse(_trim_url(m.group(0))).hostname or "").lower()
-        hit = _match_host_platform(host)
+        parsed = urlparse(_trim_url(m.group(0)))
+        hit = _match_host_platform((parsed.hostname or "").lower(), parsed.path or "")
         if hit:
             return hit
 
@@ -283,8 +299,8 @@ def detect_platform(text: str) -> str:
         token = _trim_url(m.group(0))
         if not token.lower().startswith(("http://", "https://")):
             token = "https://" + token
-        host = (urlparse(token).hostname or "").lower()
-        hit = _match_host_platform(host)
+        parsed = urlparse(token)
+        hit = _match_host_platform((parsed.hostname or "").lower(), parsed.path or "")
         if hit:
             return hit
 
@@ -688,6 +704,10 @@ def _dedupe_ytdlp_qualities(formats: List[Dict[str, Any]], ffmpeg_available: boo
         bitrate = int((f.get("tbr") or f.get("vbr") or 0) * 1000)
         size = int(f.get("filesize") or f.get("filesize_approx") or 0)
         is_progressive = has_audio and ("m3u8" not in proto and "dash" not in proto)
+        lang_pref = int(f.get("language_preference") or 0)
+        fmt_note = str(f.get("format_note") or "").strip()
+        is_orig = 1 if ("original" in fmt_note.lower() or lang_pref >= 10) else 0
+        is_dub = 1 if "dub" in fmt_note.lower() else 0
         candidates.append(
             {
                 "format_id": fmt_id,
@@ -704,10 +724,13 @@ def _dedupe_ytdlp_qualities(formats: List[Dict[str, Any]], ffmpeg_available: boo
                 "is_progressive": is_progressive,
                 "url": url,
                 "protocol": proto,
+                "language": str(f.get("language") or ""),
+                "_lang_rank": (is_orig, lang_pref, -is_dub),
             }
         )
 
-    # 同一 (高度, fps桶, 是否含音频, 是否H264) 只保留最优一条，避免下拉框几十项
+    # 同一 (高度, fps桶, 是否含音频, 是否H264) 只保留最优一条，避免下拉框几十项；
+    # 多音轨视频（如 web_embedded 返回的 96-0..96-8）优先原声音轨，避免误选外语配音。
     best_by_key: Dict[Tuple[int, int, int, int], Dict[str, Any]] = {}
     for q in candidates:
         short = min(q["width"], q["height"]) if (q["width"] and q["height"]) else q["height"]
@@ -717,10 +740,14 @@ def _dedupe_ytdlp_qualities(formats: List[Dict[str, Any]], ffmpeg_available: boo
         h264 = 1 if q["codec"].lower().startswith(("avc", "h264")) else 0
         key = (q_bucket, fps_bucket, 1 if q["has_audio"] else 0, h264)
         prev = best_by_key.get(key)
-        if prev is None or (q["bitrate"], q["size"]) > (prev["bitrate"], prev["size"]):
+        cur_score = (*q["_lang_rank"], q["bitrate"], q["size"])
+        prev_score = (*prev["_lang_rank"], prev["bitrate"], prev["size"]) if prev is not None else None
+        if prev is None or cur_score > prev_score:
             best_by_key[key] = q
 
     out = list(best_by_key.values())
+    for q in out:
+        q.pop("_lang_rank", None)
 
     def sort_key(q: Dict[str, Any]) -> Tuple[int, int, int, int, int]:
         short = min(q["width"], q["height"]) if (q["width"] and q["height"]) else q["height"]
@@ -775,12 +802,33 @@ def _humanize_ytdlp_error(raw_err: str, platform: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _is_youtube_auth_or_bot_error(raw_err: str) -> bool:
+    """判断错误是否属于 YouTube 登录验证 / bot 风控（可自动切免登录 web_embedded 重试）。"""
+    low = (raw_err or "").lower()
+    if "private video" in low or "members-only" in low or "has been removed" in low:
+        return False
+    return any(
+        kw in low
+        for kw in (
+            "not a bot",
+            "sign in to confirm",
+            "login required",
+            "please sign in",
+            "cookies",
+            "authentication",
+            "requested content is not available",
+            "failed to extract any player response",
+        )
+    )
+
+
 def _build_ytdlp_opts(
     platform: str,
     proxy: str,
     ffmpeg_path: Optional[str],
     cookie_path: Optional[str],
     extra: Optional[Dict[str, Any]] = None,
+    player_client: str = "",
 ) -> Dict[str, Any]:
     opts: Dict[str, Any] = {
         "quiet": True,
@@ -799,6 +847,8 @@ def _build_ytdlp_opts(
         opts["ffmpeg_location"] = ffmpeg_path
     if cookie_path:
         opts["cookiefile"] = cookie_path
+    if player_client and player_client in SAFE_YTDLP_CLIENTS:
+        opts["extractor_args"] = {"youtube": {"player_client": [player_client]}}
     js_rt = detect_js_runtime()
     if js_rt:
         opts["js_runtimes"] = {js_rt["name"]: {"path": js_rt["path"]}}
@@ -818,6 +868,7 @@ def _parse_with_ytdlp(
     import yt_dlp
 
     cookie_path = _cookie_tempfile()
+    used_client = ""
     try:
         opts = _build_ytdlp_opts(
             platform,
@@ -826,8 +877,26 @@ def _parse_with_ytdlp(
             cookie_path,
             extra={"skip_download": True},
         )
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=False)
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+        except Exception as first_exc:
+            # YouTube 在无 Cookie 或 Cookie 过期/出口 IP 触发 bot 风控时，
+            # 自动切免登录 web_embedded 通道重试（实测可直出最高 1080P60 含音轨 MP4/HLS）。
+            if platform == "youtube" and _is_youtube_auth_or_bot_error(str(first_exc)):
+                fb_opts = _build_ytdlp_opts(
+                    platform,
+                    proxy,
+                    ffmpeg_path,
+                    cookie_path=None,
+                    extra={"skip_download": True},
+                    player_client="web_embedded",
+                )
+                with yt_dlp.YoutubeDL(fb_opts) as ydl:
+                    info = ydl.extract_info(url, download=False)
+                used_client = "web_embedded"
+            else:
+                raise first_exc
     except Exception as exc:
         raise MultiParseError(_humanize_ytdlp_error(str(exc), platform))
     finally:
@@ -916,7 +985,9 @@ def _parse_with_ytdlp(
 
     extractor_name = str(info.get("extractor_key") or info.get("extractor") or "").strip()
     hint_parts = []
-    if qualities and qualities[0].get("needs_mux"):
+    if used_client == "web_embedded":
+        hint_parts.append("已自动启用 yt-dlp 免登录通道（web_embedded），无需登录即可下载最高 1080P MP4（含音频）或提取 MP3；如需 2K/4K 可在设置中补充最新 cookies.txt")
+    elif qualities and qualities[0].get("needs_mux"):
         if ffmpeg_path:
             hint_parts.append("最高画质为音视频分离流（DASH），点击下载将由服务端 ffmpeg 自动无损合流成 MP4")
         else:
@@ -928,6 +999,7 @@ def _parse_with_ytdlp(
         "platform": platform,
         "platform_label": PLATFORM_LABELS.get(platform, extractor_name or "其他平台"),
         "engine": "ytdlp",
+        "ytdlp_client": used_client,
         "type": "images" if (image_items and not qualities) else "video",
         "id": vid_id,
         "url": url,
@@ -970,6 +1042,7 @@ def download_with_ytdlp(
     audio_only: bool = False,
     ffmpeg_path: Optional[str] = None,
     timeout: int = 1800,
+    player_client: str = "",
 ) -> Tuple[str, str, str]:
     """用 yt-dlp 下载并（必要时）用 ffmpeg 合流为 MP4 或提取 MP3。
 
@@ -981,6 +1054,10 @@ def download_with_ytdlp(
     import yt_dlp
 
     plat = (platform or "").strip().lower() or detect_platform(safe_url) or "other"
+    req_client = (player_client or "").strip().lower()
+    if req_client and req_client not in SAFE_YTDLP_CLIENTS:
+        raise MultiParseError("不支持的 yt-dlp 客户端通道")
+
     proxy, _src = resolve_proxy(plat)
     if plat == "other" and not proxy and host_used_proxy(safe_url):
         proxy, _src = resolve_proxy("youtube")
@@ -1021,18 +1098,31 @@ def download_with_ytdlp(
             if ffmpeg_path:
                 extra["merge_output_format"] = "mp4"
 
-        def _exec(use_proxy: str) -> None:
-            opts = _build_ytdlp_opts(plat, use_proxy, ffmpeg_path, cookie_path, extra=extra)
+        def _exec(use_proxy: str, use_client: str = "", use_ck: bool = True, override_extra: Optional[Dict[str, Any]] = None) -> None:
+            ck = cookie_path if (use_ck and not use_client) else None
+            opts = _build_ytdlp_opts(
+                plat,
+                use_proxy,
+                ffmpeg_path,
+                ck,
+                extra=override_extra if override_extra is not None else extra,
+                player_client=use_client,
+            )
             with yt_dlp.YoutubeDL(opts) as ydl:
                 ydl.download([safe_url])
 
         try:
-            _exec(proxy)
+            _exec(proxy, use_client=req_client, use_ck=(not req_client))
         except Exception as first_exc:
-            if plat == "other" and not proxy:
+            if plat == "youtube" and not req_client and _is_youtube_auth_or_bot_error(str(first_exc)):
+                fb_extra = dict(extra)
+                if not audio_only:
+                    fb_extra["format"] = "best[ext=mp4]/bestvideo*+bestaudio/best"
+                _exec(proxy, use_client="web_embedded", use_ck=False, override_extra=fb_extra)
+            elif plat == "other" and not proxy:
                 alt_proxy, _ = resolve_proxy("youtube")
                 if alt_proxy:
-                    _exec(alt_proxy)
+                    _exec(alt_proxy, use_client=req_client, use_ck=(not req_client))
                 else:
                     raise first_exc
             else:

@@ -33,7 +33,7 @@ The UI is a web page, but the **server runs on your own machine** (`127.0.0.1`).
 > **Bilibili needs ffmpeg for a playable "finished" file** (bundled in the Windows build);
 > **Xiaohongshu requires the full link from Share → Copy Link in the app.**
 
-> 🔧 **1.0.16 Update**: Added **YouTube** and **all other KuKuTool platforms** (12 entries folded under the new *More Platforms ▾* drawer: YouTube, Instagram, Facebook, Twitter / X, Pinterest, Kuaishou, Weibo, Zhihu, Haokan, Baidu Tieba, Xigua Video, and 1,700+ universal sites via `yt-dlp`), exact hostname auto-detection on paste, `ffmpeg` DASH muxing & MP3 extraction (desktop), and *Settings → YouTube / Overseas* cookie & proxy config. Upgraded to **`yt-dlp 2026.12.12` + `yt-dlp-ejs 0.9.0`**, and updated both **Windows EXE** and **Android APK** (bringing 1.0.15 creator homepage links to Android too).
+> 🔧 **1.0.17 Update**: (1) **Added WeChat ecosystem parsing** (under *More Platforms ▾ → 微信生态*): **WeChat Official Accounts** (`mp.weixin.qq.com`) work zero-config for lossless `/0` images, single/multi embedded MP4 videos, and `<mpvoice>` audio; **WeChat Channels** (`weixin.qq.com/sph/...`) supports anonymous metadata/cover plus optional user-provided Tencent Yuanbao cookie (*Settings → 微信视频号*) for watermark-free video/album/BGM. (2) **Fixed no-login YouTube `yt-dlp` downloads**: automatically falls back to `web_embedded` when YouTube triggers `Sign in to confirm you're not a bot` (up to 1080p MP4 with original audio track + MP3 extraction; cookies only needed for 2K/4K or restricted videos). Updated both **Windows EXE** and **Android APK**.
 
 ## 🎬 What it looks like
 
@@ -129,7 +129,7 @@ Grab a build from the [**Releases**](../../releases/latest) page. Both bundles *
 
 | | |
 | --- | --- |
-| File | `multipldl-1.0.16-win64.zip` (≈ 74 MB, ≈ 167 MB unpacked) |
+| File | `multipldl-1.0.17-win64.zip` (≈ 74 MB, ≈ 167 MB unpacked) |
 | Dependencies | **None** — Python 3.13, `yt-dlp 2026.12.12`, `yt-dlp-ejs`, and ffmpeg are bundled |
 
 1. **Extract the whole folder** (⚠️ do *not* drag the `.exe` out on its own — `_internal/` is part of it)
@@ -142,7 +142,7 @@ Grab a build from the [**Releases**](../../releases/latest) page. Both bundles *
 
 | | |
 | --- | --- |
-| File | `multipldl-1.0.16-arm64-v8a-debug.apk` (includes `yt-dlp 2026.12.12` & extended platforms) |
+| File | `multipldl-1.0.17-arm64-v8a-debug.apk` (includes WeChat ecosystem, no-login YouTube `yt-dlp 2026.12.12` & extended platforms) |
 | ABI | `arm64-v8a` (virtually every phone since 2017) |
 | Signing | **debug-signed** — you must allow installs from unknown sources; no release signing yet |
 

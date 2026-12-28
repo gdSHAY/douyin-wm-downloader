@@ -54,6 +54,7 @@ import douyin_user
 import multi_parser
 import runtime_paths
 import tiktok_parser
+import wechat_parser
 import xhs_parser
 from bili_parser import BiliError
 from bili_parser import parse as bili_parse
@@ -62,6 +63,7 @@ from douyin_user import UserError as DouyinUserError
 from multi_parser import MultiParseError
 from tiktok_parser import TikTokError
 from tiktok_parser import parse as tiktok_parse
+from wechat_parser import WeChatError
 from xhs_parser import XHSError
 from xhs_parser import parse as xhs_parse
 
@@ -239,7 +241,7 @@ def pick_port(preferred: int, tries: int = 20) -> int:
         f"可设环境变量 DOUYIN_DL_PORT 指定其它端口后重试。"
     )
 
-app = FastAPI(title="多平台无水印下载 · 抖音/B站/TikTok/小红书/YouTube/更多平台", docs_url="/docs")
+app = FastAPI(title="多平台无水印下载 · 抖音/B站/TikTok/小红书/微信/YouTube/更多平台", docs_url="/docs")
 
 # 页面可能从其它本地端口（如编辑器预览服务）打开，此时属于跨源请求。
 # 仅放行本机来源，兼顾可用性与安全：外部站点仍无法调用本服务。
@@ -297,6 +299,12 @@ class YtdlpConfigRequest(BaseModel):
 
     cookies: Optional[str] = None
     proxy: Optional[str] = None
+
+
+class WechatConfigRequest(BaseModel):
+    """微信视频号配置（腾讯元宝网页版 Cookie，含 hy_user 与 hy_token；微信公众号无需配置）。"""
+
+    cookie: str = ""
 
 
 class DownloadDirRequest(BaseModel):
@@ -730,6 +738,8 @@ def api_parse(req: ParseRequest):
         result = _parse_xiaohongshu(text)
     elif platform == "douyin":
         result = _parse_douyin(text)
+    elif platform in ("wechat_mp", "wechat_channels"):
+        result = _parse_wechat(text, platform)
     elif platform in multi_parser.EXTENDED_PLATFORMS:
         result = _parse_multi(text, platform)
     # 裸数字 id 无法可靠区分平台（TikTok/Douyin 都是纯数字），只能提示用户显式选平台
@@ -741,7 +751,7 @@ def api_parse(req: ParseRequest):
         )
     else:
         result = _error(
-            "没识别出链接所属平台，请粘贴完整 http/https 链接（支持抖音、B站、TikTok、小红书、YouTube、快手、微博等）"
+            "没识别出链接所属平台，请粘贴完整 http/https 链接（支持抖音、B站、TikTok、小红书、微信公众号/视频号、YouTube、快手、微博等）"
         )
 
     # 解析产出的直链主机当场登记，供取流层放行（见 _MEDIA_HOSTS 的说明）。
@@ -827,6 +837,27 @@ def _parse_xiaohongshu(text: str):
     if data.get("cover"):
         data["cover_proxy"] = "/api/proxy?url=" + quote(data["cover"], safe="")
     return {"success": True, "platform": "xiaohongshu", "data": data}
+
+
+def _parse_wechat(text: str, platform: str):
+    """微信公众号（免配置）与微信视频号（匿名元数据 + 可选元宝 Cookie）解析入口。"""
+    try:
+        data = wechat_parser.parse(text, platform=platform)
+    except WeChatError as exc:
+        return _error(str(exc), platform)
+    except Exception as exc:
+        return _error(f"解析异常：{type(exc).__name__}: {exc}", platform)
+
+    if not data.get("qualities") and not data.get("images") and not data.get("audio_items") and not data.get("cover"):
+        return _error(data.get("hint") or "未获取到可下载的媒体资源", platform)
+
+    real_plat = data.get("platform") or platform
+    if data.get("cover"):
+        data["cover_proxy"] = (
+            "/api/proxy?url=" + quote(data["cover"], safe="")
+            + "&platform=" + quote(real_plat, safe="")
+        )
+    return {"success": True, "platform": real_plat, "data": data}
 
 
 def _parse_multi(text: str, platform: str):
@@ -2500,6 +2531,7 @@ def api_ytdlp_download(
     audio_id: str = Query("", description="yt-dlp 音频 format_id"),
     has_audio: int = Query(0, description="1=该视频流已含音轨，0=需合流"),
     name: str = Query("video", description="下载文件名（不含扩展名）"),
+    client: str = Query("", description="可选 yt-dlp 客户端通道（如 web_embedded）"),
 ):
     """通过 yt-dlp（+ ffmpeg 无损合流）下载 YouTube 及其他平台视频。"""
     ffmpeg = find_ffmpeg()
@@ -2512,6 +2544,7 @@ def api_ytdlp_download(
             has_audio=bool(has_audio),
             audio_only=False,
             ffmpeg_path=ffmpeg,
+            player_client=client,
         )
     except MultiParseError as exc:
         raise HTTPException(status_code=502, detail=str(exc))
@@ -2535,6 +2568,7 @@ def api_ytdlp_audio(
     url: str = Query(..., description="原始作品页面 URL"),
     platform: str = Query("other", description="平台标识"),
     name: str = Query("audio", description="下载文件名（不含扩展名）"),
+    client: str = Query("", description="可选 yt-dlp 客户端通道（如 web_embedded）"),
 ):
     """通过 yt-dlp + ffmpeg 提取 MP3 音频。"""
     ffmpeg = find_ffmpeg()
@@ -2544,6 +2578,7 @@ def api_ytdlp_audio(
             platform=platform,
             audio_only=True,
             ffmpeg_path=ffmpeg,
+            player_client=client,
         )
     except MultiParseError as exc:
         raise HTTPException(status_code=502, detail=str(exc))
@@ -2607,6 +2642,56 @@ def api_ytdlp_config_clear():
     multi_parser.clear_config()
     payload = multi_parser.config_status(ffmpeg_available=bool(find_ffmpeg()))
     payload.update({"success": True, "cleared": True, "warning": "已清除保存的 Cookies 与独立代理配置"})
+    return payload
+
+
+# ---------- 微信视频号配置（腾讯元宝 Cookie；微信公众号免配置） ----------
+
+
+@app.get("/api/wechat/config")
+def api_wechat_config_get():
+    """读取微信视频号元宝 Cookie 配置摘要（绝不回传明文）。"""
+    payload = wechat_parser.config_status()
+    payload["success"] = True
+    return payload
+
+
+@app.post("/api/wechat/config")
+def api_wechat_config_save(req: WechatConfigRequest):
+    """保存用户粘贴的腾讯元宝 Cookie（兼容 Request Header 与 Netscape cookies.txt）。"""
+    raw = (req.cookie or "").strip()
+    if not raw:
+        return _error("请先粘贴腾讯元宝 Cookie（需含 hy_user 与 hy_token）", "wechat_channels")
+    parsed = wechat_parser.parse_yuanbao_cookie(raw)
+    if not parsed["valid"]:
+        missing = []
+        if not parsed["has_hy_user"]:
+            missing.append("hy_user")
+        if not parsed["has_hy_token"]:
+            missing.append("hy_token")
+        return _error(
+            f"未能从粘贴内容中识别出必需字段：{'、'.join(missing)}。"
+            "请在已登录的 yuanbao.tencent.com 页面导出 cookies.txt，或从 F12 → Cookies 复制 hy_user 与 hy_token。",
+            "wechat_channels",
+        )
+    wechat_parser.write_config(raw)
+    payload = wechat_parser.config_status()
+    payload.update(
+        {
+            "success": True,
+            "saved": True,
+            "warning": f"已保存元宝 Cookie（含 hy_user 与 hy_token，共 {len(parsed['cookie_names'])} 项）",
+        }
+    )
+    return payload
+
+
+@app.delete("/api/wechat/config")
+def api_wechat_config_clear():
+    """清除已保存的腾讯元宝 Cookie（微信视频号将回到匿名元数据模式）。"""
+    wechat_parser.clear_config()
+    payload = wechat_parser.config_status()
+    payload.update({"success": True, "cleared": True, "warning": "已清除元宝 Cookie；微信视频号将仅返回公开元数据与封面"})
     return payload
 
 
@@ -2683,7 +2768,7 @@ def main():
 
     ffmpeg = find_ffmpeg()
     print("=" * 60)
-    print("  多平台无水印下载站（抖音 / B站 / TikTok / 小红书 / YouTube / 更多平台）")
+    print("  多平台无水印下载站（抖音 / B站 / TikTok / 小红书 / 微信 / YouTube / 更多平台）")
     print(f"  访问地址：{url}")
     if ACTUAL_PORT != PORT:
         print(f"  注意：默认端口 {PORT} 被占用，已自动改用 {ACTUAL_PORT}")
