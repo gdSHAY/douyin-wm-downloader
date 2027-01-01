@@ -134,6 +134,18 @@ def detail_headers(ttwid: Optional[str] = None) -> Dict[str, str]:
     return headers
 
 
+def _extract_ttwid(cookies: requests.cookies.RequestsCookieJar) -> Optional[str]:
+    """从 CookieJar 安全提取 ttwid，避免同名多域 Cookie 触发 CookieConflictError。"""
+    matched = [c for c in cookies if c.name == "ttwid" and c.value]
+    if not matched:
+        return None
+    for cookie in reversed(matched):
+        domain = (cookie.domain or "").lower().lstrip(".")
+        if domain == "douyin.com" or domain.endswith(".douyin.com"):
+            return cookie.value
+    return matched[-1].value
+
+
 class HDClient:
     """带 a_bogus 签名的抖音 Web 详情客户端。"""
 
@@ -151,7 +163,7 @@ class HDClient:
                 headers={"User-Agent": MOBILE_UA},
                 timeout=15,
             )
-            self._ttwid = self._session.cookies.get("ttwid")
+            self._ttwid = _extract_ttwid(self._session.cookies)
         except requests.RequestException:
             self._ttwid = None
         return self._ttwid
